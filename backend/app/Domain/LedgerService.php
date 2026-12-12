@@ -160,3 +160,163 @@ class LedgerService
             }
             $locked->fill($updatePayload)->save();
 
+            if ($newWallet && $newWalletAmount !== null) {
+                $this->applyWalletDelta($newWallet, $locked->type === 'income' ? 'in' : 'out', $newWalletAmount);
+                $this->recordTransactionWalletEntry($account, $newWallet, $locked, $newWalletAmount);
+            }
+
+            return $locked->fresh(['category', 'wallet']);
+        });
+    }
+
+    public function deleteTransaction(Account $account, Transaction $transaction): void
+    {
+        DB::transaction(function () use ($account, $transaction) {
+            $locked = Transaction::where('account_id', $account->id)
+                ->where('id', $transaction->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $existingEntries = WalletTransaction::where('account_id', $account->id)
+                ->where('source_type', 'transaction')
+                ->where('source_id', $locked->id)
+                ->lockForUpdate()
+                ->get();
+
+            if ($existingEntries->isNotEmpty()) {
+                foreach ($existingEntries as $entry) {
+                    $wallet = Wallet::where('account_id', $account->id)
+                        ->where('id', $entry->wallet_id)
+                        ->lockForUpdate()
+                        ->first();
+                    if ($wallet) {
+                        $reverseDir = $entry->direction === 'in' ? 'out' : 'in';
+                        $this->applyWalletDelta($wallet, $reverseDir, (string) $entry->amount);
+                    }
+                    $entry->delete();
+                }
+            } elseif ($locked->wallet_id) {
+                $wallet = Wallet::where('account_id', $account->id)
+                    ->where('id', $locked->wallet_id)
+                    ->lockForUpdate()
+                    ->first();
+                if ($wallet) {
+                    $reverseDir = $locked->type === 'income' ? 'out' : 'in';
+                    $fallbackAmount = $this->legacyTransactionWalletAmount($account, $wallet, $locked);
+                    $this->applyWalletDelta($wallet, $reverseDir, $fallbackAmount);
+                }
+            }
+
+            $locked->delete();
+        });
+    }
+
+    public function restoreTransaction(Account $account, int $transactionId): Transaction
+    {
+        return DB::transaction(function () use ($account, $transactionId) {
+            $tx = Transaction::onlyTrashed()
+                ->where('account_id', $account->id)
+                ->where('id', $transactionId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $tx->restore();
+
+            if ($tx->wallet_id) {
+                $wallet = Wallet::where('account_id', $account->id)
+                    ->where('id', $tx->wallet_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($wallet) {
+                    $walletAmount = $this->legacyTransactionWalletAmount($account, $wallet, $tx);
+                    $dir = $tx->type === 'income' ? 'in' : 'out';
+                    $this->applyWalletDelta($wallet, $dir, $walletAmount);
+                    $this->recordTransactionWalletEntry($account, $wallet, $tx, $walletAmount);
+                }
+            }
+
+            return $tx->fresh(['category', 'wallet']);
+        });
+    }
+
+    public function forceDeleteTransaction(Account $account, int $transactionId): void
+    {
+        DB::transaction(function () use ($account, $transactionId) {
+            $tx = Transaction::onlyTrashed()
+                ->where('account_id', $account->id)
+                ->where('id', $transactionId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            WalletTransaction::where('account_id', $account->id)
+                ->where('source_type', 'transaction')
+                ->where('source_id', $tx->id)
+                ->delete();
+
+            if ($tx->receipt_path && Storage::disk('local')->exists($tx->receipt_path)) {
+                Storage::disk('local')->delete($tx->receipt_path);
+            }
+
+            $tx->forceDelete();
+        });
+    }
+
+    /**
+     * @param  array<int, int>  $transactionIds
+     */
+    public function bulkDeleteTransactions(Account $account, array $transactionIds): int
+    {
+        return DB::transaction(function () use ($account, $transactionIds) {
+            $ids = array_values(array_unique(array_map('intval', $transactionIds)));
+            if (empty($ids)) {
+                return 0;
+            }
+
+            $txs = Transaction::where('account_id', $account->id)
+                ->whereIn('id', $ids)
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($txs as $tx) {
+                $this->deleteTransaction($account, $tx);
+            }
+
+            return $txs->count();
+        });
+    }
+
+    public function transfer(
+        Account $account,
+        int $fromWalletId,
+        int $toWalletId,
+        string $amount,
+        ?string $note = null,
+        ?string $occurredAt = null,
+        ?string $exchangeRate = null
+    ): array {
+        if ($fromWalletId === $toWalletId) {
+            throw ValidationException::withMessages([
+                'to_wallet_id' => ['উৎস ও গন্তব্য ওয়ালেট একই হতে পারবে না।'],
+            ]);
+        }
+
+        $debitAmount = $this->formatAmount($amount);
+        if (bccomp($debitAmount, '0', 4) <= 0) {
+            throw ValidationException::withMessages([
+                'amount' => ['পরিমাণ ০ এর বেশি হতে হবে।'],
+            ]);
+        }
+
+        return DB::transaction(function () use ($account, $fromWalletId, $toWalletId, $debitAmount, $note, $occurredAt, $exchangeRate) {
+            $ids = [$fromWalletId, $toWalletId];
+            sort($ids);
+
+            $locked = Wallet::query()
+                ->where('account_id', $account->id)
+                ->whereIn('id', $ids)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
