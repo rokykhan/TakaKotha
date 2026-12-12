@@ -808,3 +808,160 @@ class LedgerService
                     ->sum('amount') ?? '0');
                 $expected = bcsub($deposits, $withdrawals, 4);
 
+                if (bccomp((string) $goal->current_amount, $expected, 4) !== 0) {
+                    $issues[] = [
+                        'type' => 'savings_balance_drift',
+                        'entity_id' => $goal->id,
+                        'detail' => "SavingsGoal '{$goal->name}' (#{$goal->id}): stored={$goal->current_amount}, expected={$expected}",
+                        'stored' => (string) $goal->current_amount,
+                        'expected' => $expected,
+                    ];
+                    if ($repair) {
+                        $goal->current_amount = $expected;
+                        $goal->save();
+                        $repaired++;
+                    }
+                }
+            }
+
+            // 4. Check due record settled_amount and status against due_settlements
+            $dues = DueRecord::where('account_id', $account->id)->lockForUpdate()->get();
+            foreach ($dues as $due) {
+                $expectedSettled = number_format((float) (DueSettlement::where('due_record_id', $due->id)->sum('amount') ?? 0), 4, '.', '');
+                $expectedStatus = bccomp($expectedSettled, '0', 4) <= 0
+                    ? 'open'
+                    : (bccomp($expectedSettled, (string) $due->amount, 4) >= 0 ? 'settled' : 'partial');
+
+                if (bccomp((string) $due->settled_amount, $expectedSettled, 4) !== 0 || $due->status !== $expectedStatus) {
+                    $issues[] = [
+                        'type' => 'due_settlement_drift',
+                        'entity_id' => $due->id,
+                        'detail' => "DueRecord #{$due->id}: stored={$due->settled_amount}/{$due->status}, expected={$expectedSettled}/{$expectedStatus}",
+                    ];
+                    if ($repair) {
+                        $due->settled_amount = $expectedSettled;
+                        $due->status = $expectedStatus;
+                        $due->save();
+                        $repaired++;
+                    }
+                }
+            }
+        };
+
+        if ($repair) {
+            DB::transaction($runner);
+        } else {
+            $runner();
+        }
+
+        return [
+            'account_id' => $account->id,
+            'issues' => $issues,
+            'repaired' => $repaired,
+        ];
+    }
+
+    private function lockAccountWallet(Account $account, mixed $walletId): ?Wallet
+    {
+        if ($walletId === null || $walletId === '') {
+            return null;
+        }
+
+        return Wallet::where('account_id', $account->id)
+            ->where('id', (int) $walletId)
+            ->lockForUpdate()
+            ->firstOrFail();
+    }
+
+    private function validateAccountCategory(Account $account, mixed $categoryId): ?int
+    {
+        if ($categoryId === null || $categoryId === '') {
+            return null;
+        }
+
+        $category = Category::where('account_id', $account->id)->findOrFail((int) $categoryId);
+
+        return $category->id;
+    }
+
+    private function applyWalletDelta(Wallet $wallet, string $direction, string $amount): void
+    {
+        $wallet->current_balance = $direction === 'in'
+            ? bcadd((string) $wallet->current_balance, $amount, 4)
+            : bcsub((string) $wallet->current_balance, $amount, 4);
+        $wallet->save();
+    }
+
+    private function recordTransactionWalletEntry(Account $account, Wallet $wallet, Transaction $tx, string $walletAmount): WalletTransaction
+    {
+        return WalletTransaction::create([
+            'account_id' => $account->id,
+            'wallet_id' => $wallet->id,
+            'direction' => $tx->type === 'income' ? 'in' : 'out',
+            'amount' => $walletAmount,
+            'currency' => $wallet->currency,
+            'source_type' => 'transaction',
+            'source_id' => $tx->id,
+            'note' => $tx->description,
+            'occurred_at' => $tx->occurred_at,
+        ]);
+    }
+
+    private function resolveTransactionExchangeRate(Account $account, string $currency, mixed $rawRate): string
+    {
+        if ($currency === strtoupper((string) $account->base_currency)) {
+            return '1.000000';
+        }
+
+        if ($rawRate === null || $rawRate === '' || bccomp((string) $rawRate, '0', 6) <= 0) {
+            throw ValidationException::withMessages([
+                'exchange_rate' => ["ভিন্ন মুদ্রার ({$currency}) লেনদেনের জন্য সঠিক বিনিময় হার (exchange_rate) আবশ্যক।"],
+            ]);
+        }
+
+        return $this->formatRate($rawRate);
+    }
+
+    private function resolveTransactionWalletAmount(
+        Account $account,
+        Wallet $wallet,
+        string $txCurrency,
+        string $amount,
+        string $baseAmount
+    ): string {
+        if ($txCurrency === $wallet->currency) {
+            return $amount;
+        }
+
+        if ($wallet->currency === $account->base_currency) {
+            return $baseAmount;
+        }
+
+        throw ValidationException::withMessages([
+            'wallet_id' => ["নির্বাচিত ওয়ালেটের মুদ্রা ({$wallet->currency}) লেনদেনের মুদ্রা ({$txCurrency}) বা অ্যাকাউন্টের মূল মুদ্রা ({$account->base_currency}) এর সাথে মিলতে হবে।"],
+        ]);
+    }
+
+    private function legacyTransactionWalletAmount(Account $account, Wallet $wallet, Transaction $tx): string
+    {
+        if ($tx->currency === $wallet->currency) {
+            return (string) $tx->amount;
+        }
+
+        if ($wallet->currency === $account->base_currency) {
+            return (string) $tx->base_amount;
+        }
+
+        return (string) $tx->amount;
+    }
+
+    private function formatAmount(mixed $amount): string
+    {
+        return number_format((float) $amount, 4, '.', '');
+    }
+
+    private function formatRate(mixed $rate): string
+    {
+        return number_format((float) $rate, 6, '.', '');
+    }
+}
