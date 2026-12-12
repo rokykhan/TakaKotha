@@ -642,3 +642,169 @@ class LedgerService
                 ]);
             }
 
+            $locked->delete();
+        });
+    }
+
+    public function setWalletArchived(Account $account, Wallet $wallet, bool $archived): Wallet
+    {
+        return DB::transaction(function () use ($account, $wallet, $archived) {
+            $locked = Wallet::where('account_id', $account->id)
+                ->where('id', $wallet->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $locked->is_archived = $archived;
+            $locked->save();
+
+            return $locked;
+        });
+    }
+
+    public function walletTotals(Account $account, bool $includeArchived = false): array
+    {
+        $query = Wallet::where('account_id', $account->id)->orderBy('id');
+        if (! $includeArchived) {
+            $query->where('is_archived', false);
+        }
+        $wallets = $query->get();
+
+        $byCurrency = [];
+        foreach ($wallets as $w) {
+            $cur = strtoupper((string) $w->currency);
+            $byCurrency[$cur] = bcadd($byCurrency[$cur] ?? '0.0000', (string) $w->current_balance, 4);
+        }
+
+        $currencies = array_keys($byCurrency);
+        $mixed = count($currencies) > 1;
+        $totalBalance = $mixed
+            ? null
+            : (count($currencies) === 1 ? $byCurrency[$currencies[0]] : '0.0000');
+
+        return [
+            'wallets' => $wallets,
+            'totals_by_currency' => $byCurrency,
+            'mixed_currencies' => $mixed,
+            'total_balance' => $totalBalance,
+        ];
+    }
+
+    /**
+     * Audit an account for ledger drift and optionally repair it atomically.
+     *
+     * @return array{account_id: int, issues: array<int, array<string, mixed>>, repaired: int}
+     */
+    public function auditAccount(Account $account, bool $repair = false): array
+    {
+        $issues = [];
+        $repaired = 0;
+
+        $runner = function () use ($account, $repair, &$issues, &$repaired) {
+            // 1. Check transaction <-> wallet_transactions consistency
+            $txs = Transaction::where('account_id', $account->id)->get()->keyBy('id');
+            $wtRows = WalletTransaction::where('account_id', $account->id)
+                ->where('source_type', 'transaction')
+                ->get();
+
+            $wtByTxId = $wtRows->groupBy('source_id');
+
+            foreach ($wtRows as $wt) {
+                if (! $txs->has($wt->source_id)) {
+                    $issues[] = [
+                        'type' => 'orphaned_wallet_transaction',
+                        'entity_id' => $wt->id,
+                        'detail' => "WalletTransaction #{$wt->id} references missing/deleted transaction #{$wt->source_id}",
+                    ];
+                    if ($repair) {
+                        $wt->delete();
+                        $repaired++;
+                    }
+                }
+            }
+
+            foreach ($txs as $tx) {
+                $linked = $wtByTxId->get($tx->id, collect());
+                if (! $tx->wallet_id) {
+                    if ($linked->isNotEmpty()) {
+                        $issues[] = [
+                            'type' => 'extra_wallet_transaction',
+                            'entity_id' => $tx->id,
+                            'detail' => "Transaction #{$tx->id} has no wallet_id but has {$linked->count()} wallet_transactions",
+                        ];
+                        if ($repair) {
+                            WalletTransaction::whereIn('id', $linked->pluck('id'))->delete();
+                            $repaired++;
+                        }
+                    }
+                    continue;
+                }
+
+                $wallet = Wallet::where('account_id', $account->id)->find($tx->wallet_id);
+                if (! $wallet) {
+                    continue;
+                }
+
+                $expectedDir = $tx->type === 'income' ? 'in' : 'out';
+                $expectedAmt = $this->legacyTransactionWalletAmount($account, $wallet, $tx);
+
+                $matches = $linked->count() === 1
+                    && (int) $linked[0]->wallet_id === (int) $wallet->id
+                    && $linked[0]->direction === $expectedDir
+                    && bccomp((string) $linked[0]->amount, $expectedAmt, 4) === 0;
+
+                if (! $matches) {
+                    $issues[] = [
+                        'type' => 'mismatched_wallet_transaction',
+                        'entity_id' => $tx->id,
+                        'detail' => "Transaction #{$tx->id} wallet history out of sync",
+                    ];
+                    if ($repair) {
+                        if ($linked->isNotEmpty()) {
+                            WalletTransaction::whereIn('id', $linked->pluck('id'))->delete();
+                        }
+                        $this->recordTransactionWalletEntry($account, $wallet, $tx, $expectedAmt);
+                        $repaired++;
+                    }
+                }
+            }
+
+            // 2. Check wallet current_balance against opening_balance + in - out
+            $wallets = Wallet::where('account_id', $account->id)->lockForUpdate()->get();
+            foreach ($wallets as $wallet) {
+                $inSum = (string) (WalletTransaction::where('account_id', $account->id)
+                    ->where('wallet_id', $wallet->id)
+                    ->where('direction', 'in')
+                    ->sum('amount') ?? '0');
+                $outSum = (string) (WalletTransaction::where('account_id', $account->id)
+                    ->where('wallet_id', $wallet->id)
+                    ->where('direction', 'out')
+                    ->sum('amount') ?? '0');
+
+                $expected = bcsub(bcadd((string) $wallet->opening_balance, $inSum, 4), $outSum, 4);
+                if (bccomp((string) $wallet->current_balance, $expected, 4) !== 0) {
+                    $issues[] = [
+                        'type' => 'wallet_balance_drift',
+                        'entity_id' => $wallet->id,
+                        'detail' => "Wallet '{$wallet->name}' (#{$wallet->id}): stored={$wallet->current_balance}, expected={$expected}",
+                        'stored' => (string) $wallet->current_balance,
+                        'expected' => $expected,
+                    ];
+                    if ($repair) {
+                        $wallet->current_balance = $expected;
+                        $wallet->save();
+                        $repaired++;
+                    }
+                }
+            }
+
+            // 3. Check savings goal balances against contributions
+            $goals = SavingsGoal::where('account_id', $account->id)->lockForUpdate()->get();
+            foreach ($goals as $goal) {
+                $deposits = (string) (SavingsContribution::where('savings_goal_id', $goal->id)
+                    ->where('type', 'deposit')
+                    ->sum('amount') ?? '0');
+                $withdrawals = (string) (SavingsContribution::where('savings_goal_id', $goal->id)
+                    ->where('type', 'withdraw')
+                    ->sum('amount') ?? '0');
+                $expected = bcsub($deposits, $withdrawals, 4);
+
