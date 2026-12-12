@@ -320,3 +320,158 @@ class LedgerService
                 ->get()
                 ->keyBy('id');
 
+            $from = $locked->get($fromWalletId);
+            $to = $locked->get($toWalletId);
+
+            if (! $from || ! $to) {
+                throw ValidationException::withMessages([
+                    'wallet_id' => ['নির্বাচিত ওয়ালেট এই অ্যাকাউন্টের অন্তর্ভুক্ত নয়।'],
+                ]);
+            }
+
+            $creditAmount = $debitAmount;
+            $rateUsed = '1.000000';
+
+            if ($from->currency !== $to->currency) {
+                if ($exchangeRate === null || bccomp((string) $exchangeRate, '0', 6) <= 0) {
+                    throw ValidationException::withMessages([
+                        'exchange_rate' => ['ভিন্ন মুদ্রার ওয়ালেটে ট্রান্সফারের জন্য সঠিক বিনিময় হার (exchange_rate) আবশ্যক।'],
+                    ]);
+                }
+                $rateUsed = $this->formatRate($exchangeRate);
+                $creditAmount = bcmul($debitAmount, $rateUsed, 4);
+                if (bccomp($creditAmount, '0', 4) <= 0) {
+                    throw ValidationException::withMessages([
+                        'exchange_rate' => ['রূপান্তরিত পরিমাণ ০ এর বেশি হতে হবে।'],
+                    ]);
+                }
+            }
+
+            $groupId = (string) Str::uuid();
+            $timestamp = $occurredAt ?: now()->toDateTimeString();
+
+            $this->applyWalletDelta($from, 'out', $debitAmount);
+            $this->applyWalletDelta($to, 'in', $creditAmount);
+
+            $outNote = $note ?: ($from->currency !== $to->currency
+                ? "Transfer to {$to->name} (@ {$rateUsed})"
+                : "Transfer to {$to->name}");
+            $inNote = $note ?: ($from->currency !== $to->currency
+                ? "Transfer from {$from->name} (@ {$rateUsed})"
+                : "Transfer from {$from->name}");
+
+            $outTx = WalletTransaction::create([
+                'account_id' => $account->id,
+                'wallet_id' => $from->id,
+                'direction' => 'out',
+                'amount' => $debitAmount,
+                'currency' => $from->currency,
+                'source_type' => 'transfer',
+                'transfer_group_id' => $groupId,
+                'note' => $outNote,
+                'occurred_at' => $timestamp,
+            ]);
+
+            $inTx = WalletTransaction::create([
+                'account_id' => $account->id,
+                'wallet_id' => $to->id,
+                'direction' => 'in',
+                'amount' => $creditAmount,
+                'currency' => $to->currency,
+                'source_type' => 'transfer',
+                'transfer_group_id' => $groupId,
+                'note' => $inNote,
+                'occurred_at' => $timestamp,
+            ]);
+
+            return [
+                'transfer_group_id' => $groupId,
+                'exchange_rate' => $rateUsed,
+                'debit_amount' => $debitAmount,
+                'credit_amount' => $creditAmount,
+                'from_wallet' => $from,
+                'to_wallet' => $to,
+                'out_transaction' => $outTx,
+                'in_transaction' => $inTx,
+            ];
+        });
+    }
+
+    public function settleDue(Account $account, DueRecord $due, string $amount, ?int $walletId = null): DueRecord
+    {
+        return DB::transaction(function () use ($account, $due, $amount, $walletId) {
+            $locked = DueRecord::where('account_id', $account->id)
+                ->where('id', $due->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $remaining = bcsub((string) $locked->amount, (string) $locked->settled_amount, 4);
+            $pay = $this->formatAmount($amount);
+
+            if (bccomp($pay, '0', 4) <= 0) {
+                throw ValidationException::withMessages([
+                    'amount' => ['পরিমাণ ০ এর বেশি হতে হবে।'],
+                ]);
+            }
+
+            if (bccomp($pay, $remaining, 4) > 0) {
+                throw ValidationException::withMessages([
+                    'amount' => ['বাকি পরিমাণের চেয়ে বেশি পরিশোধ করা যাবে না।'],
+                ]);
+            }
+
+            $wallet = $this->lockAccountWallet($account, $walletId);
+            if ($wallet && $wallet->currency !== $locked->currency) {
+                throw ValidationException::withMessages([
+                    'wallet_id' => ["ওয়ালেটের মুদ্রা ({$wallet->currency}) বকেয়ার মুদ্রার ({$locked->currency}) সাথে মিলতে হবে।"],
+                ]);
+            }
+
+            $locked->settled_amount = bcadd((string) $locked->settled_amount, $pay, 4);
+            $locked->status = bccomp((string) $locked->settled_amount, (string) $locked->amount, 4) >= 0
+                ? 'settled'
+                : 'partial';
+            $locked->save();
+
+            DueSettlement::create([
+                'due_record_id' => $locked->id,
+                'wallet_id' => $wallet?->id,
+                'amount' => $pay,
+                'settled_at' => now(),
+            ]);
+
+            if ($wallet) {
+                $dir = $locked->direction === 'receivable' ? 'in' : 'out';
+                $this->applyWalletDelta($wallet, $dir, $pay);
+
+                WalletTransaction::create([
+                    'account_id' => $account->id,
+                    'wallet_id' => $wallet->id,
+                    'direction' => $dir,
+                    'amount' => $pay,
+                    'currency' => $wallet->currency,
+                    'source_type' => 'due_settlement',
+                    'source_id' => $locked->id,
+                    'note' => 'Due settlement',
+                    'occurred_at' => now(),
+                ]);
+            }
+
+            return $locked->fresh('person');
+        });
+    }
+
+    public function deleteDue(Account $account, DueRecord $due): void
+    {
+        DB::transaction(function () use ($account, $due) {
+            $locked = DueRecord::where('account_id', $account->id)
+                ->where('id', $due->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $walletEntries = WalletTransaction::where('account_id', $account->id)
+                ->where('source_type', 'due_settlement')
+                ->where('source_id', $locked->id)
+                ->lockForUpdate()
+                ->get();
+
