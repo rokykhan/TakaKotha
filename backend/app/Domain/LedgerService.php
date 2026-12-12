@@ -475,3 +475,170 @@ class LedgerService
                 ->lockForUpdate()
                 ->get();
 
+            if ($walletEntries->isNotEmpty()) {
+                foreach ($walletEntries as $entry) {
+                    $wallet = Wallet::where('account_id', $account->id)
+                        ->where('id', $entry->wallet_id)
+                        ->lockForUpdate()
+                        ->first();
+                    if ($wallet) {
+                        $reverseDir = $entry->direction === 'in' ? 'out' : 'in';
+                        $this->applyWalletDelta($wallet, $reverseDir, (string) $entry->amount);
+                    }
+                    $entry->delete();
+                }
+            } else {
+                // Fallback for legacy settlements missing wallet_transactions rows
+                $settlements = DueSettlement::where('due_record_id', $locked->id)
+                    ->whereNotNull('wallet_id')
+                    ->get();
+                foreach ($settlements as $settlement) {
+                    $wallet = Wallet::where('account_id', $account->id)
+                        ->where('id', $settlement->wallet_id)
+                        ->lockForUpdate()
+                        ->first();
+                    if ($wallet) {
+                        $reverseDir = $locked->direction === 'receivable' ? 'out' : 'in';
+                        $this->applyWalletDelta($wallet, $reverseDir, (string) $settlement->amount);
+                    }
+                }
+            }
+
+            $locked->delete();
+        });
+    }
+
+    public function contributeSaving(Account $account, SavingsGoal $goal, string $type, string $amount, ?int $walletId = null): SavingsGoal
+    {
+        return DB::transaction(function () use ($account, $goal, $type, $amount, $walletId) {
+            $locked = SavingsGoal::where('account_id', $account->id)
+                ->where('id', $goal->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $amt = $this->formatAmount($amount);
+            if (bccomp($amt, '0', 4) <= 0) {
+                throw ValidationException::withMessages([
+                    'amount' => ['পরিমাণ ০ এর বেশি হতে হবে।'],
+                ]);
+            }
+
+            if ($type === 'withdraw' && bccomp($amt, (string) $locked->current_amount, 4) > 0) {
+                throw ValidationException::withMessages([
+                    'amount' => ['সঞ্চয়ের বর্তমান পরিমাণের চেয়ে বেশি উত্তোলন করা যাবে না।'],
+                ]);
+            }
+
+            $wallet = $this->lockAccountWallet($account, $walletId);
+            if ($wallet && $wallet->currency !== $locked->currency) {
+                throw ValidationException::withMessages([
+                    'wallet_id' => ["ওয়ালেটের মুদ্রা ({$wallet->currency}) সঞ্চয়ের মুদ্রার ({$locked->currency}) সাথে মিলতে হবে।"],
+                ]);
+            }
+
+            $locked->current_amount = $type === 'deposit'
+                ? bcadd((string) $locked->current_amount, $amt, 4)
+                : bcsub((string) $locked->current_amount, $amt, 4);
+            $locked->save();
+
+            if ($wallet) {
+                $dir = $type === 'deposit' ? 'out' : 'in';
+                $this->applyWalletDelta($wallet, $dir, $amt);
+
+                WalletTransaction::create([
+                    'account_id' => $account->id,
+                    'wallet_id' => $wallet->id,
+                    'direction' => $dir,
+                    'amount' => $amt,
+                    'currency' => $wallet->currency,
+                    'source_type' => 'savings',
+                    'source_id' => $locked->id,
+                    'note' => "Savings: {$locked->name}",
+                    'occurred_at' => now(),
+                ]);
+            }
+
+            SavingsContribution::create([
+                'savings_goal_id' => $locked->id,
+                'wallet_id' => $wallet?->id,
+                'type' => $type,
+                'amount' => $amt,
+                'occurred_at' => now(),
+            ]);
+
+            return $locked->fresh();
+        });
+    }
+
+    public function deleteSavingsGoal(Account $account, SavingsGoal $goal): void
+    {
+        DB::transaction(function () use ($account, $goal) {
+            $locked = SavingsGoal::where('account_id', $account->id)
+                ->where('id', $goal->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $walletEntries = WalletTransaction::where('account_id', $account->id)
+                ->where('source_type', 'savings')
+                ->where('source_id', $locked->id)
+                ->lockForUpdate()
+                ->get();
+
+            if ($walletEntries->isNotEmpty()) {
+                foreach ($walletEntries as $entry) {
+                    $wallet = Wallet::where('account_id', $account->id)
+                        ->where('id', $entry->wallet_id)
+                        ->lockForUpdate()
+                        ->first();
+                    if ($wallet) {
+                        $reverseDir = $entry->direction === 'in' ? 'out' : 'in';
+                        $this->applyWalletDelta($wallet, $reverseDir, (string) $entry->amount);
+                    }
+                    $entry->delete();
+                }
+            } else {
+                // Fallback for legacy contributions missing wallet_transactions rows
+                $contributions = SavingsContribution::where('savings_goal_id', $locked->id)
+                    ->whereNotNull('wallet_id')
+                    ->get();
+                foreach ($contributions as $contribution) {
+                    $wallet = Wallet::where('account_id', $account->id)
+                        ->where('id', $contribution->wallet_id)
+                        ->lockForUpdate()
+                        ->first();
+                    if ($wallet) {
+                        $reverseDir = $contribution->type === 'deposit' ? 'in' : 'out';
+                        $this->applyWalletDelta($wallet, $reverseDir, (string) $contribution->amount);
+                    }
+                }
+            }
+
+            $locked->delete();
+        });
+    }
+
+    public function deleteWallet(Account $account, Wallet $wallet): void
+    {
+        DB::transaction(function () use ($account, $wallet) {
+            $locked = Wallet::where('account_id', $account->id)
+                ->where('id', $wallet->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (bccomp((string) $locked->current_balance, '0', 4) !== 0) {
+                throw ValidationException::withMessages([
+                    'wallet' => ['ওয়ালেটে ব্যালেন্স থাকা অবস্থায় মুছে ফেলা যাবে না। প্রথমে ব্যালেন্স ট্রান্সফার করে ০ করুন।'],
+                ]);
+            }
+
+            $hasLinks = Transaction::where('account_id', $account->id)->where('wallet_id', $locked->id)->exists()
+                || WalletTransaction::where('account_id', $account->id)->where('wallet_id', $locked->id)->exists()
+                || DueSettlement::where('wallet_id', $locked->id)->exists()
+                || SavingsContribution::where('wallet_id', $locked->id)->exists();
+
+            if ($hasLinks) {
+                throw ValidationException::withMessages([
+                    'wallet' => ['এই ওয়ালেটের সাথে লেনদেন বা ইতিহাস যুক্ত থাকায় এটি মুছে ফেলা যাবে না।'],
+                ]);
+            }
+
