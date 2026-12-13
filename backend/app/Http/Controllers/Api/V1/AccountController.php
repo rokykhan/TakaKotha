@@ -116,3 +116,131 @@ class AccountController extends Controller
 
         $account->members()->updateExistingPivot($member->id, ['role' => $data['role']]);
 
+        return response()->json([
+            'message' => 'সদস্যের ভূমিকা আপডেট হয়েছে।',
+            'data' => [
+                'id' => $member->id,
+                'user_id' => $member->id,
+                'name' => $member->name,
+                'email' => $member->email,
+                'role' => $data['role'],
+            ],
+        ]);
+    }
+
+    public function removeMember(Request $request, Account $account, User $member): JsonResponse
+    {
+        $target = $account->members()->where('users.id', $member->id)->first();
+        if (! $target) {
+            return response()->json(['message' => 'সদস্য পাওয়া যায়নি।'], 404);
+        }
+
+        if ($member->id === $account->owner_id || $target->pivot->role === 'owner') {
+            return response()->json(['message' => 'অ্যাকাউন্টের মালিককে অপসারণ করা যাবে না।'], 422);
+        }
+
+        $actor = $request->user();
+        $actorRole = (string) $request->attributes->get('account_role');
+        $isSelf = $actor->id === $member->id;
+
+        if (! $isSelf) {
+            if (! in_array($actorRole, ['owner', 'admin'], true)) {
+                return response()->json(['message' => 'এই কাজটি করার অনুমতি আপনার নেই।'], 403);
+            }
+            if ($actorRole === 'admin' && $target->pivot->role === 'admin') {
+                return response()->json(['message' => 'শুধুমাত্র অ্যাকাউন্টের মালিক Admin অপসারণ করতে পারবেন।'], 403);
+            }
+        }
+
+        $account->members()->detach($member->id);
+
+        return response()->json(null, 204);
+    }
+
+    public function invitations(Account $account): JsonResponse
+    {
+        $invitations = FamilyInvitation::where('account_id', $account->id)
+            ->where('status', 'pending')
+            ->with('inviter:id,name,email')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (FamilyInvitation $inv) => [
+                'id' => $inv->id,
+                'email' => $inv->email,
+                'role' => $inv->role,
+                'status' => $inv->status,
+                'expires_at' => $inv->expires_at?->toISOString(),
+                'invited_by' => $inv->inviter ? [
+                    'id' => $inv->inviter->id,
+                    'name' => $inv->inviter->name,
+                    'email' => $inv->inviter->email,
+                ] : null,
+                'created_at' => $inv->created_at?->toISOString(),
+            ]);
+
+        return response()->json(['data' => $invitations]);
+    }
+
+    public function invite(Request $request, Account $account): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+            'role' => ['required', 'in:admin,editor,viewer'],
+        ]);
+
+        $email = strtolower(trim($data['email']));
+        $existingUser = User::whereRaw('LOWER(email) = ?', [$email])->first();
+
+        if ($existingUser) {
+            if ($existingUser->id === $account->owner_id) {
+                throw ValidationException::withMessages([
+                    'email' => ['অ্যাকাউন্টের মালিককে আমন্ত্রণ জানানো বা তাঁর ভূমিকা পরিবর্তন করা যাবে না।'],
+                ]);
+            }
+
+            $existingMember = $account->members()->where('users.id', $existingUser->id)->first();
+            if ($existingMember) {
+                if ($existingMember->pivot->role === 'owner') {
+                    throw ValidationException::withMessages([
+                        'email' => ['অ্যাকাউন্টের মালিককে আমন্ত্রণ জানানো বা তাঁর ভূমিকা পরিবর্তন করা যাবে না।'],
+                    ]);
+                }
+
+                throw ValidationException::withMessages([
+                    'email' => ['এই ব্যবহারকারী ইতিমধ্যে এই অ্যাকাউন্টের সদস্য।'],
+                ]);
+            }
+        }
+
+        // Prevent inviting the owner's email even via casing or stale match
+        $owner = $account->owner;
+        if ($owner && strtolower(trim($owner->email)) === $email) {
+            throw ValidationException::withMessages([
+                'email' => ['অ্যাকাউন্টের মালিককে আমন্ত্রণ জানানো বা তাঁর ভূমিকা পরিবর্তন করা যাবে না।'],
+            ]);
+        }
+
+        $invitation = FamilyInvitation::create([
+            'account_id' => $account->id,
+            'invited_by' => $request->user()->id,
+            'email' => $email,
+            'role' => $data['role'],
+            'token' => Str::random(48),
+            'status' => 'pending',
+            'expires_at' => now()->addDays(7),
+        ]);
+
+        // Notify existing users in-app AND email every invitee (including non-users)
+        if ($existingUser) {
+            AppNotification::create([
+                'user_id' => $existingUser->id,
+                'type' => 'family_invitation',
+                'title' => 'নতুন অ্যাকাউন্ট আমন্ত্রণ',
+                'body' => "{$request->user()->name} আপনাকে \"{$account->name}\" অ্যাকাউন্টে {$data['role']} হিসেবে আমন্ত্রণ জানিয়েছেন।",
+            ]);
+        }
+
+        Notification::route('mail', $email)->notify(
+            new FamilyInvitationNotification($account, $request->user(), $invitation)
+        );
+
