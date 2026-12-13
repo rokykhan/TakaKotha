@@ -227,3 +227,120 @@ class AuthController extends Controller
         return response()->json(['message' => 'আপনার অ্যাকাউন্ট সফলভাবে পুনরুদ্ধার হয়েছে। এখন লগইন করুন।']);
     }
 
+    public function me(Request $request): JsonResponse
+    {
+        $user = $request->user()->load(['preferences', 'security']);
+        $security = $user->security;
+
+        $accounts = $user->accounts()
+            ->where('is_archived', false)
+            ->with('settings')
+            ->get()
+            ->map(function ($acc) {
+                return [
+                    'id' => $acc->id,
+                    'owner_id' => $acc->owner_id,
+                    'name' => $acc->name,
+                    'kind' => $acc->kind,
+                    'base_currency' => $acc->base_currency,
+                    'is_archived' => $acc->is_archived,
+                    'role' => $acc->pivot->role,
+                    'settings' => $acc->settings,
+                    'created_at' => $acc->created_at?->toISOString(),
+                ];
+            });
+
+        $pinEnabled = (bool) ($security?->pin_enabled ?? false);
+        $pinVerified = ! $pinEnabled || ($request->hasSession() && (bool) $request->session()->get('pin_verified', false));
+
+        return response()->json([
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'phone' => $user->phone,
+                'star_balance' => $user->star_balance,
+                'pin_enabled' => $pinEnabled,
+                'pin_verified' => $pinVerified,
+                'two_factor_enabled' => (bool) ($security?->two_factor_confirmed_at),
+                'preferences' => $user->preferences ?: [
+                    'locale' => 'bn',
+                    'numeral_style' => 'bn',
+                    'font_family' => 'hind',
+                    'theme' => 'light',
+                    'timezone' => 'Asia/Dhaka',
+                    'privacy_mode' => false,
+                ],
+                'created_at' => $user->created_at?->toISOString(),
+            ],
+            'accounts' => $accounts,
+        ]);
+    }
+
+    public function updatePreferences(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'locale' => ['sometimes', 'in:bn,en'],
+            'numeral_style' => ['sometimes', 'in:bn,en'],
+            'font_family' => ['sometimes', 'in:hind,noto,inter'],
+            'theme' => ['sometimes', 'in:light,dark,system'],
+            'timezone' => ['sometimes', 'string', 'max:60'],
+            'privacy_mode' => ['sometimes', 'boolean'],
+        ]);
+
+        $prefs = UserPreference::firstOrCreate(['user_id' => $request->user()->id]);
+        $prefs->fill($data)->save();
+
+        return response()->json(['data' => $prefs]);
+    }
+
+    public function deleteRequest(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'password' => ['required', 'string'],
+        ]);
+
+        $user = $request->user();
+        if (! Hash::check($data['password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'password' => ['পাসওয়ার্ড সঠিক নয়।'],
+            ]);
+        }
+
+        ActivityLog::create([
+            'user_id' => $user->id,
+            'action' => 'অ্যাকাউন্ট সফট-ডিলিট অনুরোধ (৩০ দিন গ্রেস পিরিয়ড)',
+        ]);
+
+        Auth::guard('web')->logout();
+        $user->delete(); // Soft delete with 30-day recovery window
+        if ($request->hasSession()) {
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
+
+        return response()->json(['message' => 'অ্যাকাউন্ট মুছে ফেলার অনুরোধ গৃহীত হয়েছে।']);
+    }
+
+    public function plans(): JsonResponse
+    {
+        $billingEnabled = (bool) config('features.billing_enabled', false);
+        $plans = Plan::orderBy('price_monthly')->get()->map(function ($p) {
+            return [
+                'id' => $p->id,
+                'slug' => $p->slug,
+                'name' => $p->name,
+                'name_bn' => $p->name_bn,
+                'price_monthly' => (string) $p->price_monthly,
+                'currency' => $p->currency,
+                'features' => $p->features,
+                'is_current' => $p->slug === 'free',
+            ];
+        });
+
+        return response()->json([
+            'billing_enabled' => $billingEnabled,
+            'data' => $billingEnabled ? $plans : $plans->where('slug', 'free')->values(),
+        ]);
+    }
+}
