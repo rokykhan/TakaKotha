@@ -244,3 +244,125 @@ class AccountController extends Controller
             new FamilyInvitationNotification($account, $request->user(), $invitation)
         );
 
+        return response()->json([
+            'data' => $invitation,
+            'message' => 'আমন্ত্রণ পাঠানো হয়েছে। যোগদানের জন্য ব্যবহারকারীর অনুমোদন প্রয়োজন।',
+        ], 201);
+    }
+
+    public function revokeInvitation(Account $account, FamilyInvitation $invitation): JsonResponse
+    {
+        if ($invitation->account_id !== $account->id) {
+            return response()->json(['message' => 'আমন্ত্রণ পাওয়া যায়নি।'], 404);
+        }
+
+        if ($invitation->status !== 'pending') {
+            return response()->json(['message' => 'শুধুমাত্র অপেক্ষমাণ আমন্ত্রণ বাতিল করা যাবে।'], 422);
+        }
+
+        $invitation->update(['status' => 'revoked']);
+
+        return response()->json(null, 204);
+    }
+
+    public function myInvitations(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $email = strtolower(trim($user->email));
+        $isVerified = $user->email_verified_at !== null;
+
+        $invitations = FamilyInvitation::whereRaw('LOWER(email) = ?', [$email])
+            ->where('status', 'pending')
+            ->where(function ($q) {
+                $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            })
+            ->with(['account:id,name,kind,base_currency', 'inviter:id,name,email'])
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (FamilyInvitation $inv) => [
+                'id' => $inv->id,
+                // Only expose the secret accept token directly when the user's email is verified;
+                // unverified accounts must use the link emailed to the invited address.
+                'token' => $isVerified ? $inv->token : null,
+                'requires_email_verification' => ! $isVerified,
+                'role' => $inv->role,
+                'status' => $inv->status,
+                'expires_at' => $inv->expires_at?->toISOString(),
+                'account' => $inv->account,
+                'invited_by' => $inv->inviter,
+                'created_at' => $inv->created_at?->toISOString(),
+            ]);
+
+        return response()->json(['data' => $invitations]);
+    }
+
+    public function acceptInvitation(Request $request, string $token): JsonResponse
+    {
+        $user = $request->user();
+        $userEmail = strtolower(trim($user->email));
+
+        $invitation = FamilyInvitation::where('token', $token)->first();
+        if (! $invitation) {
+            return response()->json(['message' => 'আমন্ত্রণ পাওয়া যায়নি।'], 404);
+        }
+
+        if (strtolower(trim($invitation->email)) !== $userEmail) {
+            return response()->json(['message' => 'এই আমন্ত্রণটি আপনার জন্য নয়।'], 403);
+        }
+
+        if ($invitation->status !== 'pending') {
+            return response()->json(['message' => 'এই আমন্ত্রণটি আর সক্রিয় নয়।'], 422);
+        }
+
+        if ($invitation->expires_at && $invitation->expires_at->isPast()) {
+            return response()->json(['message' => 'আমন্ত্রণটির মেয়াদ শেষ হয়ে গেছে।'], 422);
+        }
+
+        DB::transaction(function () use ($invitation, $user) {
+            $locked = FamilyInvitation::where('id', $invitation->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== 'pending') {
+                throw ValidationException::withMessages([
+                    'token' => ['এই আমন্ত্রণটি আর সক্রিয় নয়।'],
+                ]);
+            }
+
+            $account = Account::findOrFail($locked->account_id);
+            if ($user->id === $account->owner_id) {
+                throw ValidationException::withMessages([
+                    'token' => ['আপনি ইতিমধ্যে এই অ্যাকাউন্টের মালিক।'],
+                ]);
+            }
+
+            $existing = $account->members()->where('users.id', $user->id)->first();
+            if (! $existing) {
+                $account->members()->attach($user->id, ['role' => $locked->role]);
+            }
+
+            $locked->update(['status' => 'accepted']);
+        });
+
+        return response()->json(['message' => 'আমন্ত্রণ গ্রহণ করা হয়েছে।']);
+    }
+
+    public function declineInvitation(Request $request, string $token): JsonResponse
+    {
+        $userEmail = strtolower(trim($request->user()->email));
+
+        $invitation = FamilyInvitation::where('token', $token)->first();
+        if (! $invitation) {
+            return response()->json(['message' => 'আমন্ত্রণ পাওয়া যায়নি।'], 404);
+        }
+
+        if (strtolower(trim($invitation->email)) !== $userEmail) {
+            return response()->json(['message' => 'এই আমন্ত্রণটি আপনার জন্য নয়।'], 403);
+        }
+
+        if ($invitation->status !== 'pending') {
+            return response()->json(['message' => 'এই আমন্ত্রণটি আর সক্রিয় নয়।'], 422);
+        }
+
+        $invitation->update(['status' => 'declined']);
+
+        return response()->json(['message' => 'আমন্ত্রণ প্রত্যাখ্যান করা হয়েছে।']);
+    }
+}
