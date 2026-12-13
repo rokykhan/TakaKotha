@@ -116,3 +116,114 @@ class AuthController extends Controller
                 }
             }
 
+            if (! $valid) {
+                throw ValidationException::withMessages([
+                    'two_factor_code' => ['২-ধাপ যাচাইকরণ কোড সঠিক নয়।'],
+                ]);
+            }
+        }
+
+        Auth::login($user, true);
+        if ($request->hasSession()) {
+            $request->session()->regenerate();
+            $request->session()->put('pin_verified', ! $security->pin_enabled);
+        }
+
+        ActivityLog::create([
+            'user_id' => $user->id,
+            'action' => 'লগইন সম্পন্ন',
+        ]);
+
+        return response()->json(['message' => 'সফলভাবে লগইন হয়েছে।']);
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        Auth::guard('web')->logout();
+        if ($request->hasSession()) {
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
+
+        return response()->json(['message' => 'লগ আউট সম্পন্ন।']);
+    }
+
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        $request->validate(['email' => ['required', 'email']]);
+        Password::sendResetLink($request->only('email'));
+
+        return response()->json(['message' => 'রিসেট লিংক পাঠানো হয়েছে।']);
+    }
+
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'token' => ['required', 'string'],
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $status = Password::reset(
+            $data,
+            function (User $user, string $password) {
+                $user->forceFill([
+                    'password' => $password,
+                    'remember_token' => Str::random(60),
+                ])->save();
+
+                if (Schema::hasTable('personal_access_tokens')) {
+                    $user->tokens()->delete();
+                }
+                if (Schema::hasTable('sessions')) {
+                    DB::table('sessions')->where('user_id', $user->id)->delete();
+                }
+
+                ActivityLog::create([
+                    'user_id' => $user->id,
+                    'action' => 'পাসওয়ার্ড রিসেট সম্পন্ন হয়েছে',
+                ]);
+            }
+        );
+
+        if ($status !== Password::PASSWORD_RESET) {
+            throw ValidationException::withMessages([
+                'email' => ['রিসেট লিংকটি অবৈধ অথবা এর মেয়াদ শেষ হয়ে গেছে।'],
+            ]);
+        }
+
+        return response()->json(['message' => 'পাসওয়ার্ড সফলভাবে রিসেট হয়েছে। এখন লগইন করুন।']);
+    }
+
+    public function restoreAccount(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string'],
+        ]);
+
+        $email = strtolower(trim($data['email']));
+        $user = User::onlyTrashed()->whereRaw('LOWER(email) = ?', [$email])->first();
+
+        if (! $user || ! Hash::check($data['password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'email' => ['পুনরুদ্ধারযোগ্য অ্যাকাউন্ট পাওয়া যায়নি অথবা পাসওয়ার্ড সঠিক নয়।'],
+            ]);
+        }
+
+        if ($user->deleted_at && $user->deleted_at->lte(now()->subDays(30))) {
+            throw ValidationException::withMessages([
+                'email' => ['৩০ দিনের পুনরুদ্ধার সময়সীমা শেষ হয়ে গেছে।'],
+            ]);
+        }
+
+        $user->restore();
+
+        ActivityLog::create([
+            'user_id' => $user->id,
+            'action' => 'সফট-ডিলিটেড অ্যাকাউন্ট পুনরুদ্ধার করা হয়েছে',
+        ]);
+
+        return response()->json(['message' => 'আপনার অ্যাকাউন্ট সফলভাবে পুনরুদ্ধার হয়েছে। এখন লগইন করুন।']);
+    }
+
