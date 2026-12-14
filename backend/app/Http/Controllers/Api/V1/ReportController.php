@@ -123,3 +123,134 @@ class ReportController extends Controller
             $buckets[$key]['count']++;
         }
 
+        return response()->json([
+            'total_income' => $totalIncome,
+            'total_expense' => $totalExpense,
+            'net_balance' => bcsub($totalIncome, $totalExpense, 4),
+            'categories' => array_values($buckets),
+        ]);
+    }
+
+    public function generatePdf(Request $request, Account $account, GotenbergPdfService $pdf): JsonResponse
+    {
+        $data = $request->validate([
+            'type' => ['required', 'in:income,expense,both'],
+            'range_type' => ['required', 'in:daily,monthly,yearly,custom'],
+            'date_from' => ['required', 'date'],
+            'date_to' => ['required', 'date', 'after_or_equal:date_from'],
+        ]);
+
+        $settings = $account->reportSettings()->firstOrCreate(
+            ['account_id' => $account->id],
+            ['company_name' => $account->name, 'currency_symbol' => '৳', 'entry_order' => 'chronological', 'report_locale' => 'bn']
+        );
+
+        $query = Transaction::where('account_id', $account->id)
+            ->with('category')
+            ->whereBetween('occurred_at', [$data['date_from'], $data['date_to']]);
+
+        if ($data['type'] !== 'both') {
+            $query->where('type', $data['type']);
+        }
+
+        $rows = $query->orderBy('occurred_at')->orderBy('id')->get();
+        if ($settings->entry_order === 'income_first') {
+            $rows = $rows->where('type', 'income')->concat($rows->where('type', 'expense'))->values();
+        }
+
+        $totalIncome = '0.0000';
+        $totalExpense = '0.0000';
+        foreach ($rows as $r) {
+            if ($r->type === 'income') {
+                $totalIncome = bcadd($totalIncome, (string) $r->base_amount, 4);
+            } else {
+                $totalExpense = bcadd($totalExpense, (string) $r->base_amount, 4);
+            }
+        }
+
+        $logoDataUri = $this->toDataUri($settings->logo_path);
+        $signatureDataUri = $this->toDataUri($settings->signature_path);
+        $fontRegularDataUri = $this->fontDataUri(resource_path('fonts/NotoSansBengali-Regular.ttf'));
+        $fontBoldDataUri = $this->fontDataUri(resource_path('fonts/NotoSansBengali-Bold.ttf'));
+
+        $html = view('pdf.report', [
+            'account' => $account,
+            'settings' => $settings,
+            'rows' => $rows,
+            'dateFrom' => $data['date_from'],
+            'dateTo' => $data['date_to'],
+            'totalIncome' => $totalIncome,
+            'totalExpense' => $totalExpense,
+            'netBalance' => bcsub($totalIncome, $totalExpense, 4),
+            'symbol' => $settings->currency_symbol ?: '৳',
+            'logoDataUri' => $logoDataUri,
+            'signatureDataUri' => $signatureDataUri,
+            'fontRegularDataUri' => $fontRegularDataUri,
+            'fontBoldDataUri' => $fontBoldDataUri,
+        ])->render();
+
+        $binary = $pdf->renderHtmlToPdf($html);
+        $fileName = "generated/{$account->id}/report-" . Str::uuid() . '.pdf';
+        Storage::disk('local')->put($fileName, $binary);
+
+        $record = GeneratedReport::create([
+            'account_id' => $account->id,
+            'user_id' => $request->user()->id,
+            'type' => $data['type'],
+            'range_type' => $data['range_type'],
+            'date_from' => $data['date_from'],
+            'date_to' => $data['date_to'],
+            'file_path' => $fileName,
+            'status' => 'ready',
+            'expires_at' => now()->addHours(24),
+        ]);
+
+        return response()->json([
+            'id' => $record->id,
+            'download_url' => "/api/v1/accounts/{$account->id}/reports/{$record->id}/download",
+        ], 201);
+    }
+
+    public function download(Account $account, GeneratedReport $report): Response
+    {
+        if ($report->account_id !== $account->id) {
+            return response()->json(['message' => 'রিপোর্ট পাওয়া যায়নি।'], 404);
+        }
+
+        if ($report->expires_at && $report->expires_at->isPast()) {
+            return response()->json(['message' => 'রিপোর্টটির মেয়াদ শেষ হয়ে গেছে। অনুগ্রহ করে নতুন রিপোর্ট তৈরি করুন।'], 410);
+        }
+
+        if (! $report->file_path || ! Storage::disk('local')->exists($report->file_path)) {
+            return response()->json(['message' => 'রিপোর্ট পাওয়া যায়নি।'], 404);
+        }
+
+        return Storage::disk('local')->download(
+            $report->file_path,
+            "aybay-report-{$report->date_from->format('Ymd')}-{$report->date_to->format('Ymd')}.pdf",
+            ['Content-Type' => 'application/pdf']
+        );
+    }
+
+    private function fontDataUri(string $absolutePath): ?string
+    {
+        if (! is_file($absolutePath) || ! is_readable($absolutePath)) {
+            return null;
+        }
+        $bytes = file_get_contents($absolutePath);
+        if ($bytes === false) {
+            return null;
+        }
+        return 'data:font/truetype;charset=utf-8;base64,' . base64_encode($bytes);
+    }
+
+    private function toDataUri(?string $publicPath): ?string
+    {
+        if (! $publicPath || ! Storage::disk('public')->exists($publicPath)) {
+            return null;
+        }
+        $mime = Storage::disk('public')->mimeType($publicPath) ?: 'image/png';
+        $content = Storage::disk('public')->get($publicPath);
+        return 'data:' . $mime . ';base64,' . base64_encode($content);
+    }
+}
