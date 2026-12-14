@@ -125,3 +125,119 @@ class PlanningController extends Controller
             ]
         );
 
+        return response()->json(['data' => $budget->load('category')], 201);
+    }
+
+    public function destroyBudget(Account $account, Budget $budget): JsonResponse
+    {
+        if ($budget->account_id !== $account->id) {
+            return response()->json(['message' => 'পাওয়া যায়নি।'], 404);
+        }
+        $budget->delete();
+
+        return response()->json(null, 204);
+    }
+
+    // --- SAVINGS ---
+    public function savings(Request $request, Account $account): JsonResponse
+    {
+        $perPage = min(100, max(1, (int) $request->query('per_page', 30)));
+        $paginated = SavingsGoal::where('account_id', $account->id)
+            ->orderByDesc('id')
+            ->paginate($perPage);
+
+        return response()->json([
+            'data' => $paginated->items(),
+            'meta' => [
+                'current_page' => $paginated->currentPage(),
+                'last_page' => $paginated->lastPage(),
+                'per_page' => $paginated->perPage(),
+                'total' => $paginated->total(),
+            ],
+        ]);
+    }
+
+    public function storeSaving(Request $request, Account $account): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'target_amount' => ['nullable', 'numeric', 'min:0'],
+            'target_date' => ['nullable', 'date'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $goal = SavingsGoal::create([
+            'account_id' => $account->id,
+            'name' => $data['name'],
+            'target_amount' => isset($data['target_amount']) ? number_format((float) $data['target_amount'], 4, '.', '') : null,
+            'current_amount' => '0.0000',
+            'currency' => $account->base_currency,
+            'target_date' => $data['target_date'] ?? null,
+            'notes' => $data['notes'] ?? null,
+            'status' => 'active',
+        ]);
+
+        return response()->json(['data' => $goal], 201);
+    }
+
+    public function destroySaving(Account $account, SavingsGoal $goal, LedgerService $ledger): JsonResponse
+    {
+        if ($goal->account_id !== $account->id) {
+            return response()->json(['message' => 'পাওয়া যায়নি।'], 404);
+        }
+
+        $ledger->deleteSavingsGoal($account, $goal);
+
+        return response()->json(null, 204);
+    }
+
+    public function contributeSaving(
+        Request $request,
+        Account $account,
+        SavingsGoal $goal,
+        LedgerService $ledger,
+        IdempotencyService $idempotency
+    ): JsonResponse {
+        if ($goal->account_id !== $account->id) {
+            return response()->json(['message' => 'পাওয়া যায়নি।'], 404);
+        }
+
+        $data = $request->validate([
+            'type' => ['required', 'in:deposit,withdraw'],
+            'amount' => ['required', 'numeric', 'gt:0'],
+            'wallet_id' => ['nullable', 'integer'],
+        ]);
+
+        return $idempotency->run(
+            $request,
+            "accounts/{$account->id}/savings/{$goal->id}/contributions",
+            function () use ($ledger, $account, $goal, $data) {
+                $updated = $ledger->contributeSaving(
+                    $account,
+                    $goal,
+                    $data['type'],
+                    (string) $data['amount'],
+                    isset($data['wallet_id']) ? (int) $data['wallet_id'] : null
+                );
+
+                return [
+                    'body' => ['data' => $updated],
+                    'status' => 200,
+                ];
+            }
+        );
+    }
+
+    // --- TASKS ---
+    public function tasks(Request $request, Account $account): JsonResponse
+    {
+        $status = $request->query('status', 'ongoing');
+        $query = Task::where('account_id', $account->id)->where('status', $status);
+
+        if ($q = trim((string) $request->query('q', ''))) {
+            $query->where('title', 'like', "%{$q}%");
+        }
+
+        $perPage = min(100, max(1, (int) $request->query('per_page', 30)));
+        $paginated = $query->orderByDesc('id')->paginate($perPage);
+
