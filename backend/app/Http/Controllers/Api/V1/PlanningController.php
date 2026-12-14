@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Domain\IdempotencyService;
+use App\Domain\LedgerService;
+use App\Http\Controllers\Controller;
+use App\Models\Account;
+use App\Models\Budget;
+use App\Models\Category;
+use App\Models\Note;
+use App\Models\SavingsGoal;
+use App\Models\Task;
+use App\Models\Transaction;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class PlanningController extends Controller
+{
+    // --- BUDGETS ---
+    public function budgets(Request $request, Account $account): JsonResponse
+    {
+        $month = $request->query('month', now()->format('Y-m'));
+        $start = Carbon::createFromFormat('Y-m', $month)->startOfMonth()->toDateString();
+        $end = Carbon::createFromFormat('Y-m', $month)->endOfMonth()->toDateString();
+
+        $monthlyIncome = (string) (Transaction::where('account_id', $account->id)
+            ->where('type', 'income')
+            ->whereBetween('occurred_at', [$start, $end])
+            ->sum('base_amount') ?? '0');
+
+        // Include budgets created for this month plus latest recurring budgets from earlier months
+        $exact = Budget::where('account_id', $account->id)
+            ->where('year_month', $month)
+            ->with('category')
+            ->get()
+            ->keyBy('category_id');
+
+        $recurring = Budget::where('account_id', $account->id)
+            ->where('is_recurring', true)
+            ->where('year_month', '<', $month)
+            ->with('category')
+            ->orderByDesc('year_month')
+            ->get();
+
+        foreach ($recurring as $r) {
+            if (! $exact->has($r->category_id)) {
+                $exact->put($r->category_id, $r);
+            }
+        }
+
+        $budgets = $exact->values()
+            ->map(function (Budget $b) use ($account, $start, $end, $monthlyIncome, $month) {
+                $spent = (string) (Transaction::where('account_id', $account->id)
+                    ->where('type', 'expense')
+                    ->where('category_id', $b->category_id)
+                    ->whereBetween('occurred_at', [$start, $end])
+                    ->sum('base_amount') ?? '0');
+
+                $effectiveLimit = $b->limit_mode === 'percent' && $b->percent_of_income !== null
+                    ? bcmul($monthlyIncome, bcdiv((string) $b->percent_of_income, '100', 6), 4)
+                    : (string) $b->limit_amount;
+
+                $remaining = bcsub($effectiveLimit, $spent, 4);
+                $pct = (float) $effectiveLimit > 0 ? ((float) $spent / (float) $effectiveLimit) * 100 : 0;
+
+                return [
+                    'id' => $b->id,
+                    'account_id' => $b->account_id,
+                    'category_id' => $b->category_id,
+                    'category' => $b->category,
+                    'year_month' => $month,
+                    'limit_mode' => $b->limit_mode ?? 'fixed',
+                    'percent_of_income' => $b->percent_of_income !== null ? (string) $b->percent_of_income : null,
+                    'limit_amount' => $effectiveLimit,
+                    'spent_amount' => $spent,
+                    'remaining_amount' => $remaining,
+                    'percent_used' => round($pct, 2),
+                    'is_over_budget' => bccomp($spent, $effectiveLimit, 4) > 0 && bccomp($effectiveLimit, '0', 4) > 0,
+                    'currency' => $b->currency,
+                    'alert_threshold_pct' => $b->alert_threshold_pct,
+                    'is_recurring' => (bool) $b->is_recurring,
+                    'color' => $b->color,
+                ];
+            });
+
+        return response()->json(['data' => $budgets]);
+    }
+
+    public function storeBudget(Request $request, Account $account): JsonResponse
+    {
+        $data = $request->validate([
+            'category_id' => ['required', 'integer'],
+            'year_month' => ['required', 'regex:/^\d{4}-\d{2}$/'],
+            'limit_mode' => ['sometimes', 'in:fixed,percent'],
+            'limit_amount' => ['required_unless:limit_mode,percent', 'nullable', 'numeric', 'gt:0'],
+            'percent_of_income' => ['required_if:limit_mode,percent', 'nullable', 'numeric', 'gt:0', 'max:100'],
+            'alert_threshold_pct' => ['nullable', 'integer', 'min:10', 'max:100'],
+            'is_recurring' => ['sometimes', 'boolean'],
+            'color' => ['nullable', 'string', 'max:20'],
+        ]);
+
+        Category::where('account_id', $account->id)->findOrFail($data['category_id']);
+
+        $mode = $data['limit_mode'] ?? 'fixed';
+        $limitAmount = $mode === 'fixed'
+            ? number_format((float) $data['limit_amount'], 4, '.', '')
+            : '0.0000';
+
+        $budget = Budget::updateOrCreate(
+            [
+                'account_id' => $account->id,
+                'category_id' => $data['category_id'],
+                'year_month' => $data['year_month'],
+            ],
+            [
+                'limit_mode' => $mode,
+                'percent_of_income' => $mode === 'percent' ? number_format((float) $data['percent_of_income'], 2, '.', '') : null,
+                'limit_amount' => $limitAmount,
+                'currency' => $account->base_currency,
+                'alert_threshold_pct' => $data['alert_threshold_pct'] ?? 80,
+                'is_recurring' => (bool) ($data['is_recurring'] ?? false),
+                'color' => $data['color'] ?? '#2563eb',
+            ]
+        );
+
