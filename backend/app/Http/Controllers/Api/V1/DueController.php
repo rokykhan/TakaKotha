@@ -158,3 +158,170 @@ class DueController extends Controller
             'wallet_id' => ['nullable', 'integer'],
         ]);
 
+        return $idempotency->run(
+            $request,
+            "accounts/{$account->id}/dues/{$due->id}/settle",
+            function () use ($ledger, $account, $due, $data) {
+                $settled = $ledger->settleDue(
+                    $account,
+                    $due,
+                    (string) $data['amount'],
+                    isset($data['wallet_id']) ? (int) $data['wallet_id'] : null
+                );
+
+                return [
+                    'body' => ['data' => $settled],
+                    'status' => 200,
+                ];
+            }
+        );
+    }
+
+    public function remindSms(
+        Request $request,
+        Account $account,
+        DueRecord $due,
+        SmsProviderInterface $sms,
+        IdempotencyService $idempotency
+    ): JsonResponse {
+        if ($due->account_id !== $account->id) {
+            return response()->json(['message' => 'পাওয়া যায়নি।'], 404);
+        }
+
+        $due->load('person');
+        if (! $due->person?->phone) {
+            return response()->json(['message' => 'এই ব্যক্তির মোবাইল নম্বর নেই।'], 422);
+        }
+
+        $settings = $account->settings;
+        if ($settings && ! $settings->sms_enabled) {
+            return response()->json(['message' => 'এই অ্যাকাউন্টে SMS তাগাদা বন্ধ রাখা হয়েছে।'], 422);
+        }
+
+        return $idempotency->run(
+            $request,
+            "accounts/{$account->id}/dues/{$due->id}/remind-sms",
+            function () use ($account, $due, $settings, $sms) {
+                $template = $settings?->sms_template ?: 'প্রিয় {person_name}, আপনার {amount} টাকা {direction} বাকি রয়েছে। ধন্যবাদ — {account_name}';
+                $remaining = bcsub((string) $due->amount, (string) $due->settled_amount, 2);
+
+                $body = strtr($template, [
+                    '{person_name}' => $due->person->name,
+                    '{amount}' => $remaining,
+                    '{direction}' => $due->direction === 'receivable' ? 'পাওনা' : 'দেনা',
+                    '{due_date}' => $due->due_date?->format('Y-m-d') ?? '',
+                    '{account_name}' => $account->name,
+                ]);
+
+                $log = SmsLog::create([
+                    'account_id' => $account->id,
+                    'person_id' => $due->person_id,
+                    'due_record_id' => $due->id,
+                    'provider' => $sms->name(),
+                    'to_phone' => $due->person->phone,
+                    'body' => $body,
+                    'status' => 'queued',
+                    'stars_cost' => 0,
+                ]);
+
+                SendDueSmsReminderJob::dispatch($log->id)->afterCommit();
+                $fresh = $log->fresh();
+
+                return [
+                    'body' => [
+                        'message' => $sms->name() === 'log'
+                            ? 'তাগাদা SMS কিউতে যুক্ত হয়েছে (ডেভ মোডে LogSmsProvider ব্যবহার করা হয়েছে)।'
+                            : 'তাগাদা SMS পাঠানোর জন্য কিউতে যুক্ত করা হয়েছে।',
+                        'data' => $fresh,
+                    ],
+                    'status' => 200,
+                ];
+            }
+        );
+    }
+
+    public function shareText(Account $account, DueRecord $due): JsonResponse
+    {
+        if ($due->account_id !== $account->id) {
+            return response()->json(['message' => 'পাওয়া যায়নি।'], 404);
+        }
+
+        $due->load(['person', 'settlements']);
+        $symbol = $account->settings?->custom_currency_symbol ?: '৳';
+        $remaining = bcsub((string) $due->amount, (string) $due->settled_amount, 2);
+        $dirLabel = $due->direction === 'receivable' ? 'পাওনা' : 'দেনা';
+
+        $lines = [
+            "আসসালামু আলাইকুম {$due->person?->name},",
+            "{$account->name} থেকে আপনার {$dirLabel} হিসাবের সারসংক্ষেপ:",
+            "• মোট: {$symbol}" . number_format((float) $due->amount, 2),
+            "• পরিশোধিত: {$symbol}" . number_format((float) $due->settled_amount, 2),
+            "• বাকি: {$symbol}" . number_format((float) $remaining, 2),
+        ];
+
+        if ($due->due_date) {
+            $lines[] = "• পরিশোধের সম্ভাব্য তারিখ: {$due->due_date->format('Y-m-d')}";
+        }
+        if ($due->note) {
+            $lines[] = "• নোট: {$due->note}";
+        }
+        $lines[] = "ধন্যবাদ — {$account->name} (টাকাকথা)";
+
+        $text = implode("\n", $lines);
+        $rawPhone = preg_replace('/\D+/', '', (string) ($due->person?->phone ?? ''));
+        $waPhone = $rawPhone !== ''
+            ? (str_starts_with($rawPhone, '88') ? $rawPhone : (str_starts_with($rawPhone, '0') ? '88' . $rawPhone : $rawPhone))
+            : null;
+
+        return response()->json([
+            'text' => $text,
+            'whatsapp_url' => $waPhone
+                ? "https://wa.me/{$waPhone}?text=" . rawurlencode($text)
+                : 'https://wa.me/?text=' . rawurlencode($text),
+            'statement_pdf_url' => "/api/v1/accounts/{$account->id}/dues/{$due->id}/statement/pdf",
+        ]);
+    }
+
+    public function statementPdf(Account $account, DueRecord $due, GotenbergPdfService $pdf): Response
+    {
+        if ($due->account_id !== $account->id) {
+            return response()->json(['message' => 'পাওয়া যায়নি।'], 404);
+        }
+
+        $due->load(['person', 'settlements']);
+        $symbol = $account->settings?->custom_currency_symbol ?: '৳';
+        $remaining = bcsub((string) $due->amount, (string) $due->settled_amount, 4);
+
+        $fontRegular = $this->fontDataUri(resource_path('fonts/NotoSansBengali-Regular.ttf'));
+        $fontBold = $this->fontDataUri(resource_path('fonts/NotoSansBengali-Bold.ttf'));
+
+        $html = view('pdf.due-statement', [
+            'account' => $account,
+            'due' => $due,
+            'settlements' => $due->settlements->sortByDesc('settled_at')->values(),
+            'remaining' => $remaining,
+            'symbol' => $symbol,
+            'fontRegularDataUri' => $fontRegular,
+            'fontBoldDataUri' => $fontBold,
+        ])->render();
+
+        $binary = $pdf->renderHtmlToPdf($html);
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => "attachment; filename=\"due-statement-{$due->id}.pdf\"",
+        ]);
+    }
+
+    private function fontDataUri(string $absolutePath): ?string
+    {
+        if (! is_file($absolutePath) || ! is_readable($absolutePath)) {
+            return null;
+        }
+        $bytes = file_get_contents($absolutePath);
+        if ($bytes === false) {
+            return null;
+        }
+        return 'data:font/truetype;charset=utf-8;base64,' . base64_encode($bytes);
+    }
+}
