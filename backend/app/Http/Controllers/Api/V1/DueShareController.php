@@ -91,3 +91,89 @@ class DueShareController extends Controller
         ]);
         [$link, $account, $person] = $this->resolve($request);
 
+        if (! hash_equals($this->fingerprint($this->dues($account, $person)), $data['fingerprint'])) {
+            return response()->json(['message' => 'হিসাবটি এর মধ্যে বদলেছে। আবার দেখে উত্তর দিন।'], 409);
+        }
+
+        $changed = $link->response !== $data['response'] || $link->response_fingerprint !== $data['fingerprint'];
+        $link->update([
+            'response' => $data['response'],
+            'response_note' => $data['note'] ?? null,
+            'response_fingerprint' => $data['fingerprint'],
+            'responded_at' => now(),
+        ]);
+
+        if ($changed && $link->created_by) {
+            AppNotification::create([
+                'user_id' => $link->created_by,
+                'type' => 'due_response',
+                'title' => $data['response'] === 'confirmed' ? 'হিসাব মিলেছে' : 'হিসাবে আপত্তি',
+                'body' => $data['response'] === 'confirmed'
+                    ? "{$person->name} \"{$account->name}\" এর হিসাব ঠিক আছে বলেছেন।"
+                    : "{$person->name} বলেছেন হিসাবে ভুল আছে।".(! empty($data['note']) ? " মন্তব্য: {$data['note']}" : ''),
+            ]);
+        }
+
+        return response()->json(['message' => 'আপনার উত্তর পাঠানো হয়েছে।']);
+    }
+
+    private function person(Account $account, int $id): Person
+    {
+        return Person::where('account_id', $account->id)->findOrFail($id);
+    }
+
+    private function activeLinks(Account $account, Person $person)
+    {
+        return DueShareLink::where('account_id', $account->id)
+            ->where('person_id', $person->id)
+            ->whereNull('revoked_at')
+            ->where('expires_at', '>', now());
+    }
+
+    private function resolve(Request $request): array
+    {
+        $token = (string) $request->validate(['token' => ['required', 'string', 'size:48']])['token'];
+        $link = DueShareLink::where('token_hash', hash('sha256', $token))
+            ->whereNull('revoked_at')
+            ->where('expires_at', '>', now())
+            ->first();
+        $account = $link ? Account::find($link->account_id) : null;
+        $person = $account ? Person::where('account_id', $account->id)->find($link->person_id) : null;
+
+        abort_unless($account && $person && $account->owner()->exists(), 404, 'লিংকটি আর সক্রিয় নয়।');
+
+        return [$link, $account, $person];
+    }
+
+    private function dues(Account $account, Person $person)
+    {
+        return DueRecord::where('account_id', $account->id)
+            ->where('person_id', $person->id)
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id')
+            ->get();
+    }
+
+    private function fingerprint($dues): string
+    {
+        return hash('sha256', $dues->map(fn ($d) => "{$d->id}:{$d->direction}:{$d->amount}:{$d->settled_amount}")->implode('|'));
+    }
+
+    private function remaining($dues, string $direction): string
+    {
+        return $dues->where('direction', $direction)
+            ->reduce(fn (string $sum, $d) => bcadd($sum, $d->remaining_amount, 4), '0.0000');
+    }
+
+    private function describe(DueShareLink $link, Account $account, Person $person): array
+    {
+        return [
+            'expires_at' => $link->expires_at->toISOString(),
+            'response' => $link->response,
+            'response_note' => $link->response_note,
+            'responded_at' => $link->responded_at?->toISOString(),
+            'response_outdated' => $link->response !== null
+                && $link->response_fingerprint !== $this->fingerprint($this->dues($account, $person)),
+        ];
+    }
+}
