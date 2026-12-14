@@ -241,3 +241,129 @@ class PlanningController extends Controller
         $perPage = min(100, max(1, (int) $request->query('per_page', 30)));
         $paginated = $query->orderByDesc('id')->paginate($perPage);
 
+        return response()->json([
+            'data' => $paginated->items(),
+            'meta' => [
+                'current_page' => $paginated->currentPage(),
+                'last_page' => $paginated->lastPage(),
+                'per_page' => $paginated->perPage(),
+                'total' => $paginated->total(),
+            ],
+            'counts' => [
+                'ongoing' => Task::where('account_id', $account->id)->where('status', 'ongoing')->count(),
+                'completed' => Task::where('account_id', $account->id)->where('status', 'completed')->count(),
+            ],
+        ]);
+    }
+
+    public function storeTask(Request $request, Account $account): JsonResponse
+    {
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:200'],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'priority' => ['nullable', 'in:low,medium,high'],
+            'due_date' => ['nullable', 'date'],
+        ]);
+
+        $task = Task::create([
+            'account_id' => $account->id,
+            'title' => $data['title'],
+            'description' => $data['description'] ?? null,
+            'priority' => $data['priority'] ?? 'medium',
+            'due_date' => $data['due_date'] ?? null,
+            'status' => 'ongoing',
+        ]);
+
+        return response()->json(['data' => $task], 201);
+    }
+
+    public function toggleTask(Account $account, Task $task): JsonResponse
+    {
+        if ($task->account_id !== $account->id) {
+            return response()->json(['message' => 'পাওয়া যায়নি।'], 404);
+        }
+        $next = $task->status === 'completed' ? 'ongoing' : 'completed';
+        $task->update([
+            'status' => $next,
+            'completed_at' => $next === 'completed' ? now() : null,
+        ]);
+
+        return response()->json(['data' => $task]);
+    }
+
+    public function destroyTask(Account $account, Task $task): JsonResponse
+    {
+        if ($task->account_id !== $account->id) {
+            return response()->json(['message' => 'পাওয়া যায়নি।'], 404);
+        }
+        $task->delete();
+
+        return response()->json(null, 204);
+    }
+
+    // --- NOTES ---
+    public function notes(Request $request, Account $account): JsonResponse
+    {
+        $perPage = min(100, max(1, (int) $request->query('per_page', 24)));
+        $paginated = Note::where('account_id', $account->id)
+            ->orderByDesc('is_pinned')
+            ->orderByDesc('updated_at')
+            ->paginate($perPage);
+
+        return response()->json([
+            'data' => $paginated->items(),
+            'meta' => [
+                'current_page' => $paginated->currentPage(),
+                'last_page' => $paginated->lastPage(),
+                'per_page' => $paginated->perPage(),
+                'total' => $paginated->total(),
+            ],
+        ]);
+    }
+
+    public function storeNote(Request $request, Account $account): JsonResponse
+    {
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:200'],
+            'body' => ['nullable', 'string', 'max:10000'],
+            'is_pinned' => ['nullable', 'boolean'],
+            'color' => ['nullable', 'string', 'max:20'],
+        ]);
+
+        $note = Note::create([
+            'account_id' => $account->id,
+            'title' => $data['title'],
+            'body' => $data['body'] ?? null,
+            'is_pinned' => (bool) ($data['is_pinned'] ?? false),
+            'color' => $data['color'] ?? null,
+        ]);
+
+        return response()->json(['data' => $note], 201);
+    }
+
+    public function updateNote(Request $request, Account $account, Note $note): JsonResponse
+    {
+        if ($note->account_id !== $account->id) {
+            return response()->json(['message' => 'পাওয়া যায়নি।'], 404);
+        }
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:200'],
+            'body' => ['nullable', 'string', 'max:10000'],
+            'is_pinned' => ['nullable', 'boolean'],
+            'color' => ['nullable', 'string', 'max:20'],
+        ]);
+        $note->update($data);
+
+        return response()->json(['data' => $note]);
+    }
+
+    public function destroyNote(Account $account, Note $note): JsonResponse
+    {
+        if ($note->account_id !== $account->id) {
+            return response()->json(['message' => 'পাওয়া যায়নি।'], 404);
+        }
+        $note->delete();
+
+        return response()->json(null, 204);
+    }
+}
