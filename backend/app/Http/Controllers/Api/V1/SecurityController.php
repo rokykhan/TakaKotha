@@ -128,3 +128,134 @@ class SecurityController extends Controller
         $sec->two_factor_confirmed_at = now();
         $sec->save();
 
+        ActivityLog::create(['user_id' => $request->user()->id, 'action' => '২-ধাপ যাচাইকরণ (2FA) সক্রিয়']);
+
+        return response()->json(['message' => '2FA সক্রিয় হয়েছে।']);
+    }
+
+    public function disable2fa(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'password' => ['required', 'string'],
+        ]);
+
+        $user = $request->user();
+        if (! Hash::check($data['password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'password' => ['পাসওয়ার্ড সঠিক নয়।'],
+            ]);
+        }
+
+        $sec = $user->security()->firstOrCreate(['user_id' => $user->id]);
+        $sec->two_factor_secret = null;
+        $sec->two_factor_recovery_codes = null;
+        $sec->two_factor_confirmed_at = null;
+        $sec->save();
+
+        ActivityLog::create(['user_id' => $user->id, 'action' => '২-ধাপ যাচাইকরণ (2FA) নিষ্ক্রিয়']);
+
+        return response()->json(['message' => '2FA বন্ধ হয়েছে।']);
+    }
+
+    public function setupPin(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'pin' => ['required', 'digits:4', 'confirmed'],
+        ]);
+
+        $sec = $request->user()->security()->firstOrCreate(['user_id' => $request->user()->id]);
+        $sec->pin_hash = Hash::make($data['pin']); // Argon2id / Bcrypt per hashing config
+        $sec->pin_enabled = true;
+        $sec->pin_failed_attempts = 0;
+        $sec->pin_locked_until = null;
+        $sec->save();
+
+        if ($request->hasSession()) {
+            $request->session()->put('pin_verified', true);
+        }
+
+        ActivityLog::create(['user_id' => $request->user()->id, 'action' => '৪-ডিজিট PIN সেট করা হয়েছে']);
+
+        return response()->json(['message' => 'পিন সেট হয়েছে।']);
+    }
+
+    public function togglePin(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'password' => ['required_if:enabled,false', 'string'],
+        ]);
+
+        $user = $request->user();
+        $sec = $user->security()->firstOrCreate(['user_id' => $user->id]);
+
+        if (! $data['enabled']) {
+            if (! Hash::check($data['password'], $user->password)) {
+                throw ValidationException::withMessages([
+                    'password' => ['পাসওয়ার্ড সঠিক নয়।'],
+                ]);
+            }
+            $sec->pin_enabled = false;
+            $sec->pin_hash = null;
+            $sec->pin_failed_attempts = 0;
+            $sec->pin_locked_until = null;
+            $sec->save();
+            if ($request->hasSession()) {
+                $request->session()->put('pin_verified', true);
+            }
+            ActivityLog::create(['user_id' => $user->id, 'action' => 'PIN সুরক্ষা বন্ধ করা হয়েছে']);
+        }
+
+        return response()->json(['pin_enabled' => $sec->pin_enabled]);
+    }
+
+    public function verifyPin(Request $request): JsonResponse
+    {
+        $data = $request->validate(['pin' => ['required', 'digits:4']]);
+        $sec = $request->user()->security()->firstOrCreate(['user_id' => $request->user()->id]);
+
+        if (! $sec->pin_enabled || ! $sec->pin_hash) {
+            if ($request->hasSession()) {
+                $request->session()->put('pin_verified', true);
+            }
+            return response()->json(['verified' => true]);
+        }
+
+        if ($sec->pin_locked_until && $sec->pin_locked_until->isFuture()) {
+            $seconds = now()->diffInSeconds($sec->pin_locked_until);
+            return response()->json([
+                'message' => "অনেকবার ভুল চেষ্টা। {$seconds} সেকেন্ড পরে আবার চেষ্টা করুন।",
+                'retry_after' => $seconds,
+            ], 429);
+        }
+
+        if (! Hash::check($data['pin'], $sec->pin_hash)) {
+            $attempts = $sec->pin_failed_attempts + 1;
+            $sec->pin_failed_attempts = $attempts;
+            if ($attempts >= 5) {
+                $sec->pin_locked_until = now()->addMinutes(5);
+                $sec->pin_failed_attempts = 0;
+                $sec->save();
+                return response()->json([
+                    'message' => '৫ বার ভুল পিন। ৫ মিনিটের জন্য লক করা হয়েছে।',
+                ], 429);
+            }
+            $sec->save();
+            $left = 5 - $attempts;
+            return response()->json([
+                'message' => "ভুল পিন কোড। আর {$left} বার চেষ্টা করতে পারবেন।",
+                'remaining_attempts' => $left,
+            ], 422);
+        }
+
+        $sec->pin_failed_attempts = 0;
+        $sec->pin_locked_until = null;
+        $sec->save();
+
+        if ($request->hasSession()) {
+            $request->session()->put('pin_verified', true);
+        }
+
+        return response()->json(['verified' => true]);
+    }
+}
