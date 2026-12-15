@@ -398,3 +398,136 @@ class TransactionController extends Controller
             ]);
         }
 
+        return $parent->id;
+    }
+
+    public function destroyCategory(Account $account, Category $category): JsonResponse
+    {
+        if ($category->account_id !== $account->id) {
+            return response()->json(['message' => 'পাওয়া যায়নি।'], 404);
+        }
+
+        $category->delete();
+
+        return response()->json(null, 204);
+    }
+
+    public function trash(Request $request, Account $account): JsonResponse
+    {
+        $perPage = min(100, max(1, (int) $request->query('per_page', 30)));
+        $paginated = Transaction::onlyTrashed()
+            ->where('account_id', $account->id)
+            ->with(['category', 'wallet'])
+            ->orderByDesc('deleted_at')
+            ->paginate($perPage);
+
+        return response()->json([
+            'data' => $paginated->items(),
+            'meta' => [
+                'current_page' => $paginated->currentPage(),
+                'last_page' => $paginated->lastPage(),
+                'per_page' => $paginated->perPage(),
+                'total' => $paginated->total(),
+            ],
+        ]);
+    }
+
+    public function restore(Account $account, int $transactionId, LedgerService $ledger): JsonResponse
+    {
+        $tx = $ledger->restoreTransaction($account, $transactionId);
+
+        return response()->json(['data' => $tx, 'message' => 'লেনদেন পুনরুদ্ধার করা হয়েছে।']);
+    }
+
+    public function forceDestroy(Account $account, int $transactionId, LedgerService $ledger): JsonResponse
+    {
+        $ledger->forceDeleteTransaction($account, $transactionId);
+
+        return response()->json(null, 204);
+    }
+
+    public function bulkDestroy(Request $request, Account $account, LedgerService $ledger): JsonResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:200'],
+            'ids.*' => ['integer'],
+        ]);
+
+        $deleted = $ledger->bulkDeleteTransactions($account, $data['ids']);
+
+        return response()->json([
+            'deleted_count' => $deleted,
+            'message' => "{$deleted}টি লেনদেন ট্র্যাশে পাঠানো হয়েছে।",
+        ]);
+    }
+
+    public function analytics(Request $request, Account $account): JsonResponse
+    {
+        $tz = $request->user()?->preferences?->timezone ?: (string) config('app.display_timezone', 'Asia/Dhaka');
+        $month = $request->query('month', now($tz)->format('Y-m'));
+        $start = Carbon::createFromFormat('Y-m', $month)->startOfMonth()->toDateString();
+        $end = Carbon::createFromFormat('Y-m', $month)->endOfMonth()->toDateString();
+
+        $rows = Transaction::where('account_id', $account->id)
+            ->with('category')
+            ->whereBetween('occurred_at', [$start, $end])
+            ->orderBy('occurred_at')
+            ->get();
+
+        $totalIncome = '0.0000';
+        $totalExpense = '0.0000';
+        $catBuckets = [];
+        $daily = [];
+
+        foreach ($rows as $tx) {
+            $amt = (string) $tx->base_amount;
+            $dateKey = $tx->occurred_at->toDateString();
+
+            if (! isset($daily[$dateKey])) {
+                $daily[$dateKey] = [
+                    'date' => $dateKey,
+                    'income' => '0.0000',
+                    'expense' => '0.0000',
+                    'net' => '0.0000',
+                    'count' => 0,
+                ];
+            }
+
+            if ($tx->type === 'income') {
+                $totalIncome = bcadd($totalIncome, $amt, 4);
+                $daily[$dateKey]['income'] = bcadd($daily[$dateKey]['income'], $amt, 4);
+            } else {
+                $totalExpense = bcadd($totalExpense, $amt, 4);
+                $daily[$dateKey]['expense'] = bcadd($daily[$dateKey]['expense'], $amt, 4);
+            }
+            $daily[$dateKey]['net'] = bcsub($daily[$dateKey]['income'], $daily[$dateKey]['expense'], 4);
+            $daily[$dateKey]['count']++;
+
+            $catId = $tx->category_id ?? 0;
+            $catKey = "{$tx->type}|{$catId}";
+            if (! isset($catBuckets[$catKey])) {
+                $catBuckets[$catKey] = [
+                    'category_id' => $tx->category_id,
+                    'category_name' => $tx->category?->name_bn ?: ($tx->category?->name ?: ($tx->type === 'income' ? 'অন্যান্য আয়' : 'অন্যান্য ব্যয়')),
+                    'type' => $tx->type,
+                    'color' => $tx->category?->color ?: ($tx->type === 'income' ? '#10b981' : '#f43f5e'),
+                    'total' => '0.0000',
+                    'count' => 0,
+                ];
+            }
+            $catBuckets[$catKey]['total'] = bcadd($catBuckets[$catKey]['total'], $amt, 4);
+            $catBuckets[$catKey]['count']++;
+        }
+
+        usort($catBuckets, fn ($a, $b) => bccomp($b['total'], $a['total'], 4));
+
+        return response()->json([
+            'month' => $month,
+            'total_income' => $totalIncome,
+            'total_expense' => $totalExpense,
+            'net_balance' => bcsub($totalIncome, $totalExpense, 4),
+            'category_breakdown' => array_values($catBuckets),
+            'daily_totals' => array_values($daily),
+        ]);
+    }
+}
