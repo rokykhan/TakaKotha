@@ -265,3 +265,136 @@ class TransactionController extends Controller
         );
     }
 
+    public function receipt(Account $account, Transaction $transaction): Response
+    {
+        if ($transaction->account_id !== $account->id || ! $transaction->receipt_path) {
+            return response()->json(['message' => 'রসিদ পাওয়া যায়নি।'], 404);
+        }
+
+        if (! Storage::disk('local')->exists($transaction->receipt_path)) {
+            return response()->json(['message' => 'রসিদের ফাইল পাওয়া যায়নি।'], 404);
+        }
+
+        $mime = Storage::disk('local')->mimeType($transaction->receipt_path) ?: 'application/octet-stream';
+        $content = Storage::disk('local')->get($transaction->receipt_path);
+
+        return response($content, 200, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'inline; filename="receipt-' . $transaction->id . '"',
+            'Cache-Control' => 'private, max-age=3600',
+        ]);
+    }
+
+    public function categories(Account $account): JsonResponse
+    {
+        $cats = Category::where('account_id', $account->id)
+            ->orderBy('type')
+            ->orderByRaw('CASE WHEN parent_id IS NULL THEN 0 ELSE 1 END')
+            ->orderBy('id')
+            ->get();
+
+        return response()->json(['data' => $cats]);
+    }
+
+    public function suggestCategory(Request $request, Account $account): JsonResponse
+    {
+        $q = trim((string) $request->query('q', ''));
+        $type = $request->query('type', 'expense');
+
+        if (mb_strlen($q) < 2) {
+            return response()->json(['category' => null]);
+        }
+
+        $match = Transaction::where('account_id', $account->id)
+            ->where('type', $type)
+            ->whereNotNull('category_id')
+            ->where('description', 'like', "%{$q}%")
+            ->latest('id')
+            ->first();
+
+        $category = $match
+            ? Category::where('account_id', $account->id)->find($match->category_id)
+            : null;
+
+        return response()->json(['category' => $category]);
+    }
+
+    public function storeCategory(Request $request, Account $account): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'name_bn' => ['nullable', 'string', 'max:120'],
+            'type' => ['required', 'in:income,expense,both'],
+            'parent_id' => ['nullable', 'integer'],
+            'color' => ['nullable', 'string', 'max:20'],
+            'icon' => ['nullable', 'string', 'max:40'],
+        ]);
+
+        $parentId = $this->validateParentCategory($account, $data['parent_id'] ?? null, $data['type']);
+
+        $category = Category::create([
+            'account_id' => $account->id,
+            'parent_id' => $parentId,
+            'name' => $data['name'],
+            'name_bn' => $data['name_bn'] ?? null,
+            'type' => $data['type'],
+            'color' => $data['color'] ?? ($data['type'] === 'income' ? '#10b981' : '#f43f5e'),
+            'icon' => $data['icon'] ?? null,
+            'is_default' => false,
+        ]);
+
+        return response()->json(['data' => $category], 201);
+    }
+
+    public function updateCategory(Request $request, Account $account, Category $category): JsonResponse
+    {
+        if ($category->account_id !== $account->id) {
+            return response()->json(['message' => 'পাওয়া যায়নি।'], 404);
+        }
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'name_bn' => ['nullable', 'string', 'max:120'],
+            'type' => ['required', 'in:income,expense,both'],
+            'parent_id' => ['nullable', 'integer'],
+            'color' => ['nullable', 'string', 'max:20'],
+            'icon' => ['nullable', 'string', 'max:40'],
+        ]);
+
+        $parentId = $this->validateParentCategory($account, $data['parent_id'] ?? null, $data['type'], $category->id);
+
+        $category->fill([
+            'parent_id' => $parentId,
+            'name' => $data['name'],
+            'name_bn' => $data['name_bn'] ?? null,
+            'type' => $data['type'],
+            'color' => $data['color'] ?? $category->color,
+            'icon' => $data['icon'] ?? $category->icon,
+        ])->save();
+
+        return response()->json(['data' => $category]);
+    }
+
+    private function validateParentCategory(Account $account, ?int $parentId, string $type, ?int $selfId = null): ?int
+    {
+        if (! $parentId) {
+            return null;
+        }
+        if ($selfId !== null && $parentId === $selfId) {
+            throw ValidationException::withMessages([
+                'parent_id' => ['একটি ক্যাটাগরি নিজের সাব-ক্যাটাগরি হতে পারে না।'],
+            ]);
+        }
+
+        $parent = Category::where('account_id', $account->id)->findOrFail($parentId);
+        if ($parent->type !== $type && $parent->type !== 'both' && $type !== 'both') {
+            throw ValidationException::withMessages([
+                'parent_id' => ['মূল ক্যাটাগরি ও সাব-ক্যাটাগরির ধরন একই হতে হবে।'],
+            ]);
+        }
+        if ($parent->parent_id !== null) {
+            throw ValidationException::withMessages([
+                'parent_id' => ['শুধুমাত্র এক স্তরের সাব-ক্যাটাগরি সমর্থিত।'],
+            ]);
+        }
+
