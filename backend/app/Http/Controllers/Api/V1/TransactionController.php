@@ -127,3 +127,141 @@ class TransactionController extends Controller
         ]);
     }
 
+    public function store(
+        Request $request,
+        Account $account,
+        LedgerService $ledger,
+        IdempotencyService $idempotency
+    ): JsonResponse {
+        $data = $request->validate([
+            'type' => ['required', 'in:income,expense'],
+            'amount' => ['required', 'numeric', 'gt:0'],
+            'currency' => ['nullable', 'string', 'max:10'],
+            'exchange_rate' => ['nullable', 'numeric', 'gt:0'],
+            'category_id' => ['nullable', 'integer'],
+            'wallet_id' => ['nullable', 'integer'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'occurred_at' => ['required', 'date'],
+            'receipt' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
+        ]);
+
+        $receiptPath = null;
+        if ($request->hasFile('receipt')) {
+            $ext = $request->file('receipt')->guessExtension() ?: 'jpg';
+            $receiptPath = $request->file('receipt')->storeAs(
+                "receipts/{$account->id}",
+                'rcpt-' . Str::uuid() . ".{$ext}",
+                'local'
+            );
+            $data['receipt_path'] = $receiptPath;
+        }
+
+        try {
+            return $idempotency->run(
+                $request,
+                "accounts/{$account->id}/transactions",
+                function () use ($ledger, $account, $request, $data) {
+                    $tx = $ledger->createTransaction($account, $request->user(), $data);
+                    return [
+                        'body' => ['data' => $tx->load(['category', 'wallet'])],
+                        'status' => 201,
+                    ];
+                }
+            );
+        } catch (\Throwable $e) {
+            if ($receiptPath && Storage::disk('local')->exists($receiptPath)) {
+                Storage::disk('local')->delete($receiptPath);
+            }
+            throw $e;
+        }
+    }
+
+    public function update(
+        Request $request,
+        Account $account,
+        Transaction $transaction,
+        LedgerService $ledger,
+        IdempotencyService $idempotency
+    ): JsonResponse {
+        if ($transaction->account_id !== $account->id) {
+            return response()->json(['message' => 'পাওয়া যায়নি।'], 404);
+        }
+
+        $data = $request->validate([
+            'type' => ['required', 'in:income,expense'],
+            'amount' => ['required', 'numeric', 'gt:0'],
+            'currency' => ['nullable', 'string', 'max:10'],
+            'exchange_rate' => ['nullable', 'numeric', 'gt:0'],
+            'category_id' => ['nullable', 'integer'],
+            'wallet_id' => ['nullable', 'integer'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'occurred_at' => ['required', 'date'],
+            'receipt' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
+            'remove_receipt' => ['nullable', 'boolean'],
+        ]);
+
+        $newReceiptPath = null;
+        $oldReceiptPath = $transaction->receipt_path;
+
+        if ($request->hasFile('receipt')) {
+            $ext = $request->file('receipt')->guessExtension() ?: 'jpg';
+            $newReceiptPath = $request->file('receipt')->storeAs(
+                "receipts/{$account->id}",
+                'rcpt-' . Str::uuid() . ".{$ext}",
+                'local'
+            );
+            $data['receipt_path'] = $newReceiptPath;
+        } elseif (! empty($data['remove_receipt'])) {
+            $data['receipt_path'] = null;
+        }
+
+        try {
+            $response = $idempotency->run(
+                $request,
+                "accounts/{$account->id}/transactions/{$transaction->id}:update",
+                function () use ($ledger, $account, $transaction, $data) {
+                    $updated = $ledger->updateTransaction($account, $transaction, $data);
+                    return [
+                        'body' => ['data' => $updated],
+                        'status' => 200,
+                    ];
+                }
+            );
+
+            if (($newReceiptPath !== null || ! empty($data['remove_receipt'])) && $oldReceiptPath && Storage::disk('local')->exists($oldReceiptPath)) {
+                Storage::disk('local')->delete($oldReceiptPath);
+            }
+
+            return $response;
+        } catch (\Throwable $e) {
+            if ($newReceiptPath && Storage::disk('local')->exists($newReceiptPath)) {
+                Storage::disk('local')->delete($newReceiptPath);
+            }
+            throw $e;
+        }
+    }
+
+    public function destroy(
+        Request $request,
+        Account $account,
+        Transaction $transaction,
+        LedgerService $ledger,
+        IdempotencyService $idempotency
+    ): JsonResponse {
+        if ($transaction->account_id !== $account->id) {
+            return response()->json(['message' => 'পাওয়া যায়নি।'], 404);
+        }
+
+        return $idempotency->run(
+            $request,
+            "accounts/{$account->id}/transactions/{$transaction->id}:delete",
+            function () use ($ledger, $account, $transaction) {
+                $ledger->deleteTransaction($account, $transaction);
+                return [
+                    'body' => null,
+                    'status' => 204,
+                ];
+            }
+        );
+    }
+
