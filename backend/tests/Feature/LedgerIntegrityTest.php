@@ -135,3 +135,145 @@ class LedgerIntegrityTest extends TestCase
     {
         [$user, $account] = $this->createUserWithAccount('del-wallet@example.com');
 
+        $nonZero = Wallet::create([
+            'account_id' => $account->id,
+            'name' => 'Funded',
+            'type' => 'cash',
+            'currency' => 'BDT',
+            'opening_balance' => 500,
+            'current_balance' => 500,
+        ]);
+
+        $this->actingAs($user)
+            ->deleteJson("/api/v1/accounts/{$account->id}/wallets/{$nonZero->id}")
+            ->assertStatus(422);
+
+        $this->assertNotNull(Wallet::find($nonZero->id));
+
+        // Empty wallet with linked history also cannot be deleted
+        $used = Wallet::create([
+            'account_id' => $account->id,
+            'name' => 'Used',
+            'type' => 'cash',
+            'currency' => 'BDT',
+            'opening_balance' => 100,
+            'current_balance' => 100,
+        ]);
+        $this->actingAs($user)->postJson("/api/v1/accounts/{$account->id}/transactions", [
+            'type' => 'expense',
+            'amount' => 100,
+            'wallet_id' => $used->id,
+            'occurred_at' => now()->toDateString(),
+        ])->assertCreated();
+
+        $this->assertEquals('0.0000', $used->fresh()->current_balance);
+        $this->actingAs($user)
+            ->deleteJson("/api/v1/accounts/{$account->id}/wallets/{$used->id}")
+            ->assertStatus(422);
+
+        // Fresh empty wallet with no links can be deleted
+        $empty = Wallet::create([
+            'account_id' => $account->id,
+            'name' => 'Empty',
+            'type' => 'other',
+            'currency' => 'BDT',
+            'opening_balance' => 0,
+            'current_balance' => 0,
+        ]);
+        $this->actingAs($user)
+            ->deleteJson("/api/v1/accounts/{$account->id}/wallets/{$empty->id}")
+            ->assertNoContent();
+    }
+
+    public function test_deleting_settled_due_reverses_wallet_balance_and_history(): void
+    {
+        [$user, $account] = $this->createUserWithAccount('del-due@example.com');
+        $wallet = Wallet::create([
+            'account_id' => $account->id,
+            'name' => 'Cash',
+            'type' => 'cash',
+            'currency' => 'BDT',
+            'opening_balance' => 1000,
+            'current_balance' => 1000,
+        ]);
+
+        $person = $this->actingAs($user)->postJson("/api/v1/accounts/{$account->id}/people", [
+            'name' => 'Rahim',
+        ])->assertCreated()->json('data');
+
+        $due = $this->actingAs($user)->postJson("/api/v1/accounts/{$account->id}/dues", [
+            'person_id' => $person['id'],
+            'direction' => 'receivable',
+            'amount' => 500,
+            'occurred_at' => now()->toDateString(),
+        ])->assertCreated()->json('data');
+
+        $this->actingAs($user)->postJson("/api/v1/accounts/{$account->id}/dues/{$due['id']}/settle", [
+            'amount' => 400,
+            'wallet_id' => $wallet->id,
+        ])->assertOk();
+
+        $this->assertEquals('1400.0000', $wallet->fresh()->current_balance);
+
+        $this->actingAs($user)
+            ->deleteJson("/api/v1/accounts/{$account->id}/dues/{$due['id']}")
+            ->assertNoContent();
+
+        $this->assertEquals('1000.0000', $wallet->fresh()->current_balance);
+        $this->assertEquals(
+            0,
+            WalletTransaction::where('account_id', $account->id)
+                ->where('source_type', 'due_settlement')
+                ->where('source_id', $due['id'])
+                ->count()
+        );
+    }
+
+    public function test_deleting_savings_goal_with_contributions_reverses_wallet_balance(): void
+    {
+        [$user, $account] = $this->createUserWithAccount('del-sav@example.com');
+        $wallet = Wallet::create([
+            'account_id' => $account->id,
+            'name' => 'Bank',
+            'type' => 'bank',
+            'currency' => 'BDT',
+            'opening_balance' => 2000,
+            'current_balance' => 2000,
+        ]);
+
+        $goal = $this->actingAs($user)->postJson("/api/v1/accounts/{$account->id}/savings", [
+            'name' => 'Emergency',
+            'target_amount' => 5000,
+        ])->assertCreated()->json('data');
+
+        $this->actingAs($user)->postJson("/api/v1/accounts/{$account->id}/savings/{$goal['id']}/contributions", [
+            'type' => 'deposit',
+            'amount' => 800,
+            'wallet_id' => $wallet->id,
+        ])->assertOk();
+
+        $this->assertEquals('1200.0000', $wallet->fresh()->current_balance);
+
+        $this->actingAs($user)
+            ->deleteJson("/api/v1/accounts/{$account->id}/savings/{$goal['id']}")
+            ->assertNoContent();
+
+        $this->assertEquals('2000.0000', $wallet->fresh()->current_balance);
+        $this->assertEquals(
+            0,
+            WalletTransaction::where('account_id', $account->id)
+                ->where('source_type', 'savings')
+                ->where('source_id', $goal['id'])
+                ->count()
+        );
+    }
+
+    public function test_savings_withdrawal_below_zero_is_blocked(): void
+    {
+        [$user, $account] = $this->createUserWithAccount('sav-neg@example.com');
+
+        $goal = $this->actingAs($user)->postJson("/api/v1/accounts/{$account->id}/savings", [
+            'name' => 'Travel',
+            'target_amount' => 1000,
+        ])->assertCreated()->json('data');
+
