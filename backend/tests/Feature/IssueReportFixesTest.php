@@ -160,3 +160,164 @@ class IssueReportFixesTest extends TestCase
             ->assertJsonValidationErrors(['exchange_rate']);
     }
 
+    public function test_wallet_can_be_archived_and_unarchived(): void
+    {
+        [$user, $account] = $this->createUserWithAccount('arch-w@example.com');
+        $wallet = Wallet::create([
+            'account_id' => $account->id,
+            'name' => 'Legacy Bank',
+            'type' => 'bank',
+            'currency' => 'BDT',
+            'opening_balance' => 500,
+            'current_balance' => 500,
+        ]);
+
+        // Cannot delete because of balance
+        $this->actingAs($user)
+            ->deleteJson("/api/v1/accounts/{$account->id}/wallets/{$wallet->id}")
+            ->assertStatus(422);
+
+        // Can archive instead
+        $this->actingAs($user)
+            ->patchJson("/api/v1/accounts/{$account->id}/wallets/{$wallet->id}/archive", ['is_archived' => true])
+            ->assertOk()
+            ->assertJsonPath('data.is_archived', true);
+
+        // Hidden from default list, visible with include_archived=1
+        $this->actingAs($user)
+            ->getJson("/api/v1/accounts/{$account->id}/wallets")
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->actingAs($user)
+            ->getJson("/api/v1/accounts/{$account->id}/wallets?include_archived=1")
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        // Can unarchive
+        $this->actingAs($user)
+            ->patchJson("/api/v1/accounts/{$account->id}/wallets/{$wallet->id}/archive", ['is_archived' => false])
+            ->assertOk()
+            ->assertJsonPath('data.is_archived', false);
+    }
+
+    public function test_wallet_balances_carryover_closing_matches_next_month_opening(): void
+    {
+        [$user, $account] = $this->createUserWithAccount('carry-match@example.com');
+        $account->settings()->update(['carryover_mode' => 'wallet_balances']);
+
+        $wallet = Wallet::create([
+            'account_id' => $account->id,
+            'name' => 'Cash',
+            'type' => 'cash',
+            'currency' => 'BDT',
+            'opening_balance' => 1000,
+            'current_balance' => 1000,
+        ]);
+
+        $month = Carbon::now()->format('Y-m');
+        $nextMonth = Carbon::now()->addMonth()->format('Y-m');
+
+        $person = Person::create(['account_id' => $account->id, 'name' => 'P']);
+        $due = DueRecord::create([
+            'account_id' => $account->id,
+            'person_id' => $person->id,
+            'direction' => 'receivable',
+            'amount' => 400,
+            'settled_amount' => 0,
+            'currency' => 'BDT',
+            'status' => 'open',
+            'occurred_at' => now()->toDateString(),
+        ]);
+
+        // Settle due into wallet (+400, not an income transaction)
+        $this->actingAs($user)
+            ->postJson("/api/v1/accounts/{$account->id}/dues/{$due->id}/settle", [
+                'amount' => 400,
+                'wallet_id' => $wallet->id,
+            ])->assertOk();
+
+        $thisMonthDash = $this->actingAs($user)
+            ->getJson("/api/v1/accounts/{$account->id}/dashboard?month={$month}")
+            ->assertOk();
+
+        $nextMonthDash = $this->actingAs($user)
+            ->getJson("/api/v1/accounts/{$account->id}/dashboard?month={$nextMonth}")
+            ->assertOk();
+
+        $this->assertEquals('1400.0000', $thisMonthDash->json('closing_balance'));
+        $this->assertEquals('400.0000', $thisMonthDash->json('period_adjustments'));
+        $this->assertEquals($thisMonthDash->json('closing_balance'), $nextMonthDash->json('opening_balance'));
+    }
+
+    public function test_invitation_emails_non_users_and_hides_token_from_unverified_users(): void
+    {
+        Notification::fake();
+        [$owner, $account] = $this->createUserWithAccount('invm-owner@example.com', 'Owner');
+        [$unverified] = $this->createUserWithAccount('unverified@example.com', 'Unverified');
+
+        // Invite non-user
+        $this->actingAs($owner)
+            ->postJson("/api/v1/accounts/{$account->id}/invitations", [
+                'email' => 'outsider@example.com',
+                'role' => 'viewer',
+            ])->assertCreated();
+
+        Notification::assertSentOnDemand(FamilyInvitationNotification::class);
+
+        // Invite unverified existing user: token must NOT be exposed in GET /invitations
+        $this->actingAs($owner)
+            ->postJson("/api/v1/accounts/{$account->id}/invitations", [
+                'email' => $unverified->email,
+                'role' => 'viewer',
+            ])->assertCreated();
+
+        $this->actingAs($unverified)
+            ->getJson('/api/v1/invitations')
+            ->assertOk()
+            ->assertJsonPath('data.0.token', null)
+            ->assertJsonPath('data.0.requires_email_verification', true);
+    }
+
+    public function test_purging_deleted_owner_transfers_shared_account_instead_of_deleting_it(): void
+    {
+        [$owner, $sharedAccount] = $this->createUserWithAccount('purge-owner@example.com', 'Owner');
+        [$admin] = $this->createUserWithAccount('surviving-admin@example.com', 'Admin');
+        $sharedAccount->members()->attach($admin->id, ['role' => 'admin']);
+
+        $owner->forceFill(['deleted_at' => now()->subDays(31)])->save();
+
+        $this->artisan('accounts:purge-deleted', ['--days' => 30])->assertExitCode(0);
+
+        $this->assertNull(User::withTrashed()->find($owner->id));
+        $survived = Account::find($sharedAccount->id);
+        $this->assertNotNull($survived);
+        $this->assertEquals($admin->id, $survived->owner_id);
+        $this->assertEquals(
+            'owner',
+            $survived->members()->where('users.id', $admin->id)->firstOrFail()->pivot->role
+        );
+    }
+
+    public function test_password_change_rotates_remember_token(): void
+    {
+        [$user] = $this->createUserWithAccount('pw-rot@example.com');
+        $user->forceFill(['remember_token' => 'old-token-123'])->save();
+
+        $this->actingAs($user)
+            ->putJson('/api/v1/security/password', [
+                'current_password' => 'password123',
+                'password' => 'newpassword456',
+                'password_confirmation' => 'newpassword456',
+            ])->assertOk();
+
+        $this->assertNotEquals('old-token-123', $user->fresh()->remember_token);
+    }
+
+    public function test_phpunit_xml_does_not_force_db_host(): void
+    {
+        $xml = file_get_contents(base_path('phpunit.xml'));
+        $this->assertIsString($xml);
+        $this->assertStringNotContainsString('name="DB_HOST" value="db" force="true"', $xml);
+    }
+}
