@@ -277,3 +277,147 @@ class LedgerIntegrityTest extends TestCase
             'target_amount' => 1000,
         ])->assertCreated()->json('data');
 
+        $this->actingAs($user)->postJson("/api/v1/accounts/{$account->id}/savings/{$goal['id']}/contributions", [
+            'type' => 'deposit',
+            'amount' => 200,
+        ])->assertOk();
+
+        $this->actingAs($user)->postJson("/api/v1/accounts/{$account->id}/savings/{$goal['id']}/contributions", [
+            'type' => 'withdraw',
+            'amount' => 500,
+        ])->assertStatus(422);
+
+        $this->assertEquals('200.0000', SavingsGoal::findOrFail($goal['id'])->current_amount);
+    }
+
+    public function test_idempotency_is_scoped_per_user_and_applies_to_money_actions(): void
+    {
+        [$userA, $accountA] = $this->createUserWithAccount('idem-a@example.com');
+        [$userB, $accountB] = $this->createUserWithAccount('idem-b@example.com');
+
+        $walletA = Wallet::create([
+            'account_id' => $accountA->id,
+            'name' => 'Cash A',
+            'type' => 'cash',
+            'currency' => 'BDT',
+            'opening_balance' => 1000,
+            'current_balance' => 1000,
+        ]);
+        $walletB = Wallet::create([
+            'account_id' => $accountB->id,
+            'name' => 'Cash B',
+            'type' => 'cash',
+            'currency' => 'BDT',
+            'opening_balance' => 1000,
+            'current_balance' => 1000,
+        ]);
+
+        // Duplicate transaction with same key only runs once
+        $txKey = 'shared-idem-key-1';
+        $this->actingAs($userA)->withHeader('Idempotency-Key', $txKey)
+            ->postJson("/api/v1/accounts/{$accountA->id}/transactions", [
+                'type' => 'expense',
+                'amount' => 100,
+                'wallet_id' => $walletA->id,
+                'occurred_at' => now()->toDateString(),
+            ])->assertCreated();
+
+        $this->actingAs($userA)->withHeader('Idempotency-Key', $txKey)
+            ->postJson("/api/v1/accounts/{$accountA->id}/transactions", [
+                'type' => 'expense',
+                'amount' => 100,
+                'wallet_id' => $walletA->id,
+                'occurred_at' => now()->toDateString(),
+            ])->assertCreated();
+
+        $this->assertEquals('900.0000', $walletA->fresh()->current_balance);
+
+        // User B using the exact same Idempotency-Key must NOT collide with User A
+        $this->actingAs($userB)->withHeader('Idempotency-Key', $txKey)
+            ->postJson("/api/v1/accounts/{$accountB->id}/transactions", [
+                'type' => 'expense',
+                'amount' => 250,
+                'wallet_id' => $walletB->id,
+                'occurred_at' => now()->toDateString(),
+            ])->assertCreated();
+
+        $this->assertEquals('750.0000', $walletB->fresh()->current_balance);
+
+        // Idempotency on due settlement
+        $person = $this->actingAs($userA)->postJson("/api/v1/accounts/{$accountA->id}/people", ['name' => 'P'])
+            ->assertCreated()->json('data');
+        $due = $this->actingAs($userA)->postJson("/api/v1/accounts/{$accountA->id}/dues", [
+            'person_id' => $person['id'],
+            'direction' => 'receivable',
+            'amount' => 500,
+            'occurred_at' => now()->toDateString(),
+        ])->assertCreated()->json('data');
+
+        $settleKey = 'settle-idem-1';
+        $this->actingAs($userA)->withHeader('Idempotency-Key', $settleKey)
+            ->postJson("/api/v1/accounts/{$accountA->id}/dues/{$due['id']}/settle", [
+                'amount' => 200,
+                'wallet_id' => $walletA->id,
+            ])->assertOk();
+        $this->actingAs($userA)->withHeader('Idempotency-Key', $settleKey)
+            ->postJson("/api/v1/accounts/{$accountA->id}/dues/{$due['id']}/settle", [
+                'amount' => 200,
+                'wallet_id' => $walletA->id,
+            ])->assertOk();
+
+        $this->assertEquals('200.0000', DueRecord::findOrFail($due['id'])->settled_amount);
+        $this->assertEquals('1100.0000', $walletA->fresh()->current_balance);
+
+        // Idempotency on savings contribution
+        $goal = $this->actingAs($userA)->postJson("/api/v1/accounts/{$accountA->id}/savings", ['name' => 'S'])
+            ->assertCreated()->json('data');
+
+        $savKey = 'sav-idem-1';
+        $this->actingAs($userA)->withHeader('Idempotency-Key', $savKey)
+            ->postJson("/api/v1/accounts/{$accountA->id}/savings/{$goal['id']}/contributions", [
+                'type' => 'deposit',
+                'amount' => 150,
+                'wallet_id' => $walletA->id,
+            ])->assertOk();
+        $this->actingAs($userA)->withHeader('Idempotency-Key', $savKey)
+            ->postJson("/api/v1/accounts/{$accountA->id}/savings/{$goal['id']}/contributions", [
+                'type' => 'deposit',
+                'amount' => 150,
+                'wallet_id' => $walletA->id,
+            ])->assertOk();
+
+        $this->assertEquals('150.0000', SavingsGoal::findOrFail($goal['id'])->current_amount);
+        $this->assertEquals('950.0000', $walletA->fresh()->current_balance);
+    }
+
+    public function test_wallet_totals_do_not_sum_mixed_currencies(): void
+    {
+        [$user, $account] = $this->createUserWithAccount('mixed-cur@example.com', 'BDT');
+
+        Wallet::create([
+            'account_id' => $account->id,
+            'name' => 'BDT Cash',
+            'type' => 'cash',
+            'currency' => 'BDT',
+            'opening_balance' => 1000,
+            'current_balance' => 1000,
+        ]);
+        Wallet::create([
+            'account_id' => $account->id,
+            'name' => 'USD Account',
+            'type' => 'bank',
+            'currency' => 'USD',
+            'opening_balance' => 100,
+            'current_balance' => 100,
+        ]);
+
+        $res = $this->actingAs($user)
+            ->getJson("/api/v1/accounts/{$account->id}/wallets")
+            ->assertOk();
+
+        $this->assertTrue($res->json('mixed_currencies'));
+        $this->assertNull($res->json('total_balance'));
+        $this->assertEquals('1000.0000', $res->json('totals_by_currency.BDT'));
+        $this->assertEquals('100.0000', $res->json('totals_by_currency.USD'));
+    }
+
