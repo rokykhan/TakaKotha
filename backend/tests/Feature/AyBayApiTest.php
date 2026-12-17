@@ -101,3 +101,101 @@ class AyBayApiTest extends TestCase
                 'amount' => 250.50,
             ])->assertCreated();
 
+        // Repeating same idempotency key must NOT transfer twice
+        $this->actingAs($user)
+            ->withHeader('Idempotency-Key', $idem)
+            ->postJson("/api/v1/accounts/{$account->id}/wallets/transfer", [
+                'from_wallet_id' => $w1['id'],
+                'to_wallet_id' => $w2['id'],
+                'amount' => 250.50,
+            ])->assertCreated();
+
+        $list = $this->actingAs($user)->getJson("/api/v1/accounts/{$account->id}/wallets")->assertOk();
+        $this->assertEquals('1500.0000', $list->json('total_balance'));
+
+        $walletsById = collect($list->json('data'))->keyBy('id');
+        $this->assertEquals('749.5000', $walletsById[$w1['id']]['current_balance']);
+        $this->assertEquals('750.5000', $walletsById[$w2['id']]['current_balance']);
+    }
+
+    public function test_pin_is_hashed_and_locks_after_five_failures(): void
+    {
+        [$user] = $this->createUserWithAccount('pin@example.com');
+
+        $this->actingAs($user)->postJson('/api/v1/pin/setup', [
+            'pin' => '4829',
+            'pin_confirmation' => '4829',
+        ])->assertOk();
+
+        $sec = UserSecurity::where('user_id', $user->id)->firstOrFail();
+        $this->assertNotEquals('4829', $sec->pin_hash);
+        $this->assertTrue(Hash::check('4829', $sec->pin_hash));
+
+        for ($i = 0; $i < 4; $i++) {
+            $this->actingAs($user)->postJson('/api/v1/pin/verify', ['pin' => '0000'])
+                ->assertStatus(422);
+        }
+
+        $this->actingAs($user)->postJson('/api/v1/pin/verify', ['pin' => '0000'])
+            ->assertStatus(429);
+
+        // Even correct PIN is blocked during lockout window
+        $this->actingAs($user)->postJson('/api/v1/pin/verify', ['pin' => '4829'])
+            ->assertStatus(429);
+    }
+
+    public function test_due_settlement_and_sms_log_provider(): void
+    {
+        [$user, $account] = $this->createUserWithAccount('due@example.com');
+
+        $person = $this->actingAs($user)->postJson("/api/v1/accounts/{$account->id}/people", [
+            'name' => 'Karim',
+            'phone' => '01711111111',
+        ])->assertCreated()->json('data');
+
+        $due = $this->actingAs($user)->postJson("/api/v1/accounts/{$account->id}/dues", [
+            'person_id' => $person['id'],
+            'direction' => 'receivable',
+            'amount' => 1000,
+            'occurred_at' => now()->toDateString(),
+        ])->assertCreated()->json('data');
+
+        $this->actingAs($user)->postJson("/api/v1/accounts/{$account->id}/dues/{$due['id']}/settle", [
+            'amount' => 400,
+        ])->assertOk()->assertJsonPath('data.status', 'partial');
+
+        $this->actingAs($user)->postJson("/api/v1/accounts/{$account->id}/dues/{$due['id']}/remind-sms")
+            ->assertOk();
+
+        $this->assertDatabaseHas(SmsLog::class, [
+            'account_id' => $account->id,
+            'due_record_id' => $due['id'],
+            'provider' => 'log',
+            'status' => 'logged',
+        ]);
+    }
+
+    public function test_family_viewer_cannot_mutate_transactions(): void
+    {
+        [$owner, $account] = $this->createUserWithAccount('owner@example.com');
+        [$viewer] = $this->createUserWithAccount('viewer@example.com');
+
+        $token = $this->actingAs($owner)->postJson("/api/v1/accounts/{$account->id}/invitations", [
+            'email' => 'viewer@example.com',
+            'role' => 'viewer',
+        ])->assertCreated()->json('data.token');
+
+        $this->actingAs($viewer)
+            ->postJson("/api/v1/invitations/{$token}/accept")
+            ->assertOk();
+
+        $this->actingAs($viewer)->getJson("/api/v1/accounts/{$account->id}/dashboard")
+            ->assertOk();
+
+        $this->actingAs($viewer)->postJson("/api/v1/accounts/{$account->id}/transactions", [
+            'type' => 'expense',
+            'amount' => 50,
+            'occurred_at' => now()->toDateString(),
+        ])->assertForbidden();
+    }
+}
