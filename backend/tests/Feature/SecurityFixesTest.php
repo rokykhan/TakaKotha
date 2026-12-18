@@ -129,3 +129,127 @@ class SecurityFixesTest extends TestCase
             ])
             ->assertCreated();
 
+        $token = $res->json('data.token');
+        $this->assertEquals('pending', $res->json('data.status'));
+
+        // User must NOT be a member yet
+        $this->assertFalse($account->members()->where('users.id', $invitee->id)->exists());
+
+        // Access to account must still be denied before accepting
+        $this->actingAs($invitee)
+            ->getJson("/api/v1/accounts/{$account->id}/dashboard")
+            ->assertForbidden();
+
+        // Invitee sees the pending invitation
+        $this->actingAs($invitee)
+            ->getJson('/api/v1/invitations')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.token', $token);
+
+        // Invitee accepts
+        $this->actingAs($invitee)
+            ->postJson("/api/v1/invitations/{$token}/accept")
+            ->assertOk();
+
+        $this->assertTrue($account->members()->where('users.id', $invitee->id)->exists());
+        $this->assertEquals(
+            'editor',
+            $account->members()->where('users.id', $invitee->id)->firstOrFail()->pivot->role
+        );
+        $this->assertEquals('accepted', FamilyInvitation::where('token', $token)->firstOrFail()->status);
+
+        // Now invitee can access dashboard
+        $this->actingAs($invitee)
+            ->getJson("/api/v1/accounts/{$account->id}/dashboard")
+            ->assertOk();
+    }
+
+    public function test_invitation_decline_and_revoke_work(): void
+    {
+        [$owner, $account] = $this->createUserWithAccount('dec-owner@example.com', 'Owner');
+        [$invitee] = $this->createUserWithAccount('dec-user@example.com', 'Invitee');
+        [$other] = $this->createUserWithAccount('dec-other@example.com', 'Other');
+
+        $inv = $this->actingAs($owner)
+            ->postJson("/api/v1/accounts/{$account->id}/invitations", [
+                'email' => $invitee->email,
+                'role' => 'viewer',
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        // Another user cannot accept or decline someone else's invitation
+        $this->actingAs($other)
+            ->postJson("/api/v1/invitations/{$inv['token']}/accept")
+            ->assertForbidden();
+
+        // Invitee declines
+        $this->actingAs($invitee)
+            ->postJson("/api/v1/invitations/{$inv['token']}/decline")
+            ->assertOk();
+
+        $this->assertFalse($account->members()->where('users.id', $invitee->id)->exists());
+        $this->assertEquals('declined', FamilyInvitation::findOrFail($inv['id'])->status);
+
+        // Owner creates another and revokes it
+        $inv2 = $this->actingAs($owner)
+            ->postJson("/api/v1/accounts/{$account->id}/invitations", [
+                'email' => $invitee->email,
+                'role' => 'viewer',
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $this->actingAs($owner)
+            ->deleteJson("/api/v1/accounts/{$account->id}/invitations/{$inv2['id']}")
+            ->assertNoContent();
+
+        $this->assertEquals('revoked', FamilyInvitation::findOrFail($inv2['id'])->status);
+
+        $this->actingAs($invitee)
+            ->postJson("/api/v1/invitations/{$inv2['token']}/accept")
+            ->assertStatus(422);
+    }
+
+    public function test_pin_lock_is_enforced_by_api_middleware(): void
+    {
+        [$user, $account] = $this->createUserWithAccount('pin-mw@example.com');
+
+        // Setup PIN
+        $this->actingAs($user)
+            ->postJson('/api/v1/pin/setup', [
+                'pin' => '1234',
+                'pin_confirmation' => '1234',
+            ])
+            ->assertOk();
+
+        // Without pin_verified in session, protected endpoints MUST return 423 Locked
+        $this->actingAs($user)
+            ->getJson("/api/v1/accounts/{$account->id}/dashboard")
+            ->assertStatus(423)
+            ->assertJsonPath('pin_required', true);
+
+        $this->actingAs($user)
+            ->postJson("/api/v1/accounts/{$account->id}/transactions", [
+                'type' => 'expense',
+                'amount' => 50,
+                'occurred_at' => now()->toDateString(),
+            ])
+            ->assertStatus(423);
+
+        // Cannot overwrite PIN while locked
+        $this->actingAs($user)
+            ->postJson('/api/v1/pin/setup', [
+                'pin' => '9999',
+                'pin_confirmation' => '9999',
+            ])
+            ->assertStatus(423);
+
+        // /me and /pin/verify remain accessible while locked
+        $this->actingAs($user)
+            ->getJson('/api/v1/me')
+            ->assertOk()
+            ->assertJsonPath('user.pin_enabled', true)
+            ->assertJsonPath('user.pin_verified', false);
+
