@@ -253,3 +253,133 @@ class SecurityFixesTest extends TestCase
             ->assertJsonPath('user.pin_enabled', true)
             ->assertJsonPath('user.pin_verified', false);
 
+        // With a stateful origin, verifying the PIN unlocks the session for protected routes
+        $this->actingAs($user)
+            ->withHeader('Origin', 'http://localhost')
+            ->getJson("/api/v1/accounts/{$account->id}/dashboard")
+            ->assertStatus(423);
+
+        $this->actingAs($user)
+            ->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class)
+            ->withHeader('Origin', 'http://localhost')
+            ->postJson('/api/v1/pin/verify', ['pin' => '1234'])
+            ->assertOk();
+
+        $this->actingAs($user)
+            ->withHeader('Origin', 'http://localhost')
+            ->getJson("/api/v1/accounts/{$account->id}/dashboard")
+            ->assertOk();
+
+        $this->actingAs($user)
+            ->withHeader('Origin', 'http://localhost')
+            ->getJson('/api/v1/me')
+            ->assertOk()
+            ->assertJsonPath('user.pin_verified', true);
+    }
+
+    public function test_disable_and_enable_2fa_require_current_password(): void
+    {
+        [$user] = $this->createUserWithAccount('2fa-pw@example.com');
+
+        // Enabling 2FA without password must fail
+        $this->actingAs($user)
+            ->postJson('/api/v1/security/2fa/enable', [])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['password']);
+
+        // Enabling with wrong password must fail
+        $this->actingAs($user)
+            ->postJson('/api/v1/security/2fa/enable', ['password' => 'wrong-pass'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['password']);
+
+        // Enabling with correct password succeeds
+        $secret = $this->actingAs($user)
+            ->postJson('/api/v1/security/2fa/enable', ['password' => 'password123'])
+            ->assertOk()
+            ->json('secret');
+
+        $google2fa = new Google2FA();
+        $this->actingAs($user)
+            ->postJson('/api/v1/security/2fa/confirm', ['code' => $google2fa->getCurrentOtp($secret)])
+            ->assertOk();
+
+        // Trying to re-enable (reset) while confirmed must be rejected
+        $this->actingAs($user)
+            ->postJson('/api/v1/security/2fa/enable', ['password' => 'password123'])
+            ->assertStatus(422);
+
+        $this->assertNotNull($user->security()->first()->two_factor_confirmed_at);
+
+        // Disabling 2FA without password must fail
+        $this->actingAs($user)
+            ->deleteJson('/api/v1/security/2fa', [])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['password']);
+
+        // Disabling with wrong password must fail
+        $this->actingAs($user)
+            ->deleteJson('/api/v1/security/2fa', ['password' => 'wrong-pass'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['password']);
+
+        $this->assertNotNull($user->security()->first()->two_factor_confirmed_at);
+
+        // Disabling with correct password succeeds
+        $this->actingAs($user)
+            ->deleteJson('/api/v1/security/2fa', ['password' => 'password123'])
+            ->assertOk();
+
+        $this->assertNull($user->security()->first()->two_factor_confirmed_at);
+    }
+
+    public function test_2fa_confirmation_is_rate_limited(): void
+    {
+        [$user] = $this->createUserWithAccount('2fa-rl@example.com');
+
+        $this->actingAs($user)
+            ->postJson('/api/v1/security/2fa/enable', ['password' => 'password123'])
+            ->assertOk();
+
+        $hit429 = false;
+        for ($i = 0; $i < 10; $i++) {
+            $resp = $this->actingAs($user)
+                ->postJson('/api/v1/security/2fa/confirm', ['code' => '000000']);
+            if ($resp->status() === 429) {
+                $hit429 = true;
+                break;
+            }
+        }
+
+        $this->assertTrue($hit429, 'Expected 2FA confirmation endpoint to rate limit with 429.');
+    }
+
+    public function test_sms_reminder_is_rate_limited(): void
+    {
+        [$user, $account] = $this->createUserWithAccount('sms-rl@example.com');
+
+        $person = $this->actingAs($user)->postJson("/api/v1/accounts/{$account->id}/people", [
+            'name' => 'Karim',
+            'phone' => '01711111111',
+        ])->assertCreated()->json('data');
+
+        $due = $this->actingAs($user)->postJson("/api/v1/accounts/{$account->id}/dues", [
+            'person_id' => $person['id'],
+            'direction' => 'receivable',
+            'amount' => 500,
+            'occurred_at' => now()->toDateString(),
+        ])->assertCreated()->json('data');
+
+        $hit429 = false;
+        for ($i = 0; $i < 10; $i++) {
+            $resp = $this->actingAs($user)
+                ->postJson("/api/v1/accounts/{$account->id}/dues/{$due['id']}/remind-sms");
+            if ($resp->status() === 429) {
+                $hit429 = true;
+                break;
+            }
+        }
+
+        $this->assertTrue($hit429, 'Expected SMS reminder endpoint to rate limit with 429.');
+    }
+}
