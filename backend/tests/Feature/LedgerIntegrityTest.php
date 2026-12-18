@@ -421,3 +421,142 @@ class LedgerIntegrityTest extends TestCase
         $this->assertEquals('100.0000', $res->json('totals_by_currency.USD'));
     }
 
+    public function test_cross_currency_transfer_requires_exchange_rate_and_converts(): void
+    {
+        [$user, $account] = $this->createUserWithAccount('fx-xfer@example.com', 'BDT');
+
+        $usd = Wallet::create([
+            'account_id' => $account->id,
+            'name' => 'USD Bank',
+            'type' => 'bank',
+            'currency' => 'USD',
+            'opening_balance' => 100,
+            'current_balance' => 100,
+        ]);
+        $bdt = Wallet::create([
+            'account_id' => $account->id,
+            'name' => 'BDT Bank',
+            'type' => 'bank',
+            'currency' => 'BDT',
+            'opening_balance' => 0,
+            'current_balance' => 0,
+        ]);
+
+        // Missing exchange rate must be rejected
+        $this->actingAs($user)->postJson("/api/v1/accounts/{$account->id}/wallets/transfer", [
+            'from_wallet_id' => $usd->id,
+            'to_wallet_id' => $bdt->id,
+            'amount' => 10,
+        ])->assertStatus(422);
+
+        $this->assertEquals('100.0000', $usd->fresh()->current_balance);
+        $this->assertEquals('0.0000', $bdt->fresh()->current_balance);
+
+        // With exchange rate 120, 10 USD becomes 1200 BDT
+        $this->actingAs($user)->postJson("/api/v1/accounts/{$account->id}/wallets/transfer", [
+            'from_wallet_id' => $usd->id,
+            'to_wallet_id' => $bdt->id,
+            'amount' => 10,
+            'exchange_rate' => 120,
+        ])->assertCreated();
+
+        $this->assertEquals('90.0000', $usd->fresh()->current_balance);
+        $this->assertEquals('1200.0000', $bdt->fresh()->current_balance);
+    }
+
+    public function test_transaction_in_foreign_currency_uses_exchange_rate_for_base_wallet(): void
+    {
+        [$user, $account] = $this->createUserWithAccount('fx-tx@example.com', 'BDT');
+        $bdtWallet = Wallet::create([
+            'account_id' => $account->id,
+            'name' => 'BDT Cash',
+            'type' => 'cash',
+            'currency' => 'BDT',
+            'opening_balance' => 0,
+            'current_balance' => 0,
+        ]);
+
+        $this->actingAs($user)->postJson("/api/v1/accounts/{$account->id}/transactions", [
+            'type' => 'income',
+            'amount' => 50,
+            'currency' => 'USD',
+            'exchange_rate' => 120,
+            'wallet_id' => $bdtWallet->id,
+            'occurred_at' => now()->toDateString(),
+        ])->assertCreated();
+
+        $this->assertEquals('6000.0000', $bdtWallet->fresh()->current_balance);
+        $wt = WalletTransaction::where('wallet_id', $bdtWallet->id)->firstOrFail();
+        $this->assertEquals('6000.0000', $wt->amount);
+        $this->assertEquals('BDT', $wt->currency);
+    }
+
+    public function test_carryover_wallet_balances_filters_to_base_currency(): void
+    {
+        [$user, $account] = $this->createUserWithAccount('carry-fx@example.com', 'BDT');
+        $account->settings()->update(['carryover_mode' => 'wallet_balances']);
+
+        Wallet::create([
+            'account_id' => $account->id,
+            'name' => 'BDT Cash',
+            'type' => 'cash',
+            'currency' => 'BDT',
+            'opening_balance' => 1000,
+            'current_balance' => 1000,
+        ]);
+        Wallet::create([
+            'account_id' => $account->id,
+            'name' => 'USD Cash',
+            'type' => 'cash',
+            'currency' => 'USD',
+            'opening_balance' => 200,
+            'current_balance' => 200,
+        ]);
+
+        $dash = $this->actingAs($user)
+            ->getJson("/api/v1/accounts/{$account->id}/dashboard?month=" . now()->format('Y-m'))
+            ->assertOk();
+
+        $this->assertEquals('1000.0000', $dash->json('opening_balance'));
+    }
+
+    public function test_ledger_reconcile_command_detects_and_repairs_drift(): void
+    {
+        [$user, $account] = $this->createUserWithAccount('reconcile@example.com');
+
+        $wallet = Wallet::create([
+            'account_id' => $account->id,
+            'name' => 'Cash',
+            'type' => 'cash',
+            'currency' => 'BDT',
+            'opening_balance' => 1000,
+            'current_balance' => 1000,
+        ]);
+
+        $this->actingAs($user)->postJson("/api/v1/accounts/{$account->id}/transactions", [
+            'type' => 'income',
+            'amount' => 250,
+            'wallet_id' => $wallet->id,
+            'occurred_at' => now()->toDateString(),
+        ])->assertCreated();
+
+        // Manually corrupt balance to simulate drift
+        $wallet->update(['current_balance' => 9999]);
+
+        // Without --fix it must fail (exit code 1)
+        $this->artisan('ledger:reconcile', ['--account' => $account->id])
+            ->assertExitCode(1);
+
+        $this->assertEquals('9999.0000', $wallet->fresh()->current_balance);
+
+        // With --fix it repairs and returns 0
+        $this->artisan('ledger:reconcile', ['--account' => $account->id, '--fix' => true])
+            ->assertExitCode(0);
+
+        $this->assertEquals('1250.0000', $wallet->fresh()->current_balance);
+
+        // Re-running without --fix is now clean
+        $this->artisan('ledger:reconcile', ['--account' => $account->id])
+            ->assertExitCode(0);
+    }
+}
