@@ -1,0 +1,31 @@
+{
+  "name": "টাকাকথা — TakaKotha",
+  "short_name": "টাকাকথা",
+  "description": "সহজ ও নিরাপদ ব্যক্তিগত ও ব্যবসায়িক আর্থিক হিসাব",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f6fa",
+  "theme_color": "#2563eb",
+  "shortcuts": [
+    {
+      "name": "হোম ও নতুন হিসাব",
+      "short_name": "হোম",
+      "url": "/"
+    },
+    {
+      "name": "পাবো দিবো",
+      "short_name": "পাবো দিবো",
+      "url": "/dues"
+    },
+    {
+      "name": "ওয়ালেট",
+      "short_name": "ওয়ালেট",
+      "url": "/wallets"
+    },
+    {
+      "name": "PDF রিপোর্ট",
+      "short_name": "রিপোর্ট",
+      "url": "/report"
+    }
+  ]
+}
