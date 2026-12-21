@@ -166,3 +166,172 @@ export interface DueSummaryResponse {
   meta?: PaginationMeta;
 }
 
+export interface Budget {
+  id: number;
+  account_id: number;
+  category_id: number;
+  category?: Category;
+  year_month: string;
+  limit_mode?: 'fixed' | 'percent';
+  percent_of_income?: string | null;
+  limit_amount: string;
+  spent_amount: string;
+  remaining_amount: string;
+  percent_used: number;
+  is_over_budget: boolean;
+  currency: string;
+  alert_threshold_pct: number;
+  is_recurring?: boolean;
+  color?: string | null;
+}
+
+export interface SavingsGoal {
+  id: number;
+  account_id: number;
+  name: string;
+  target_amount: string | null;
+  current_amount: string;
+  currency: string;
+  target_date: string | null;
+  notes: string | null;
+  status: 'active' | 'completed' | 'archived';
+  percent_complete: number | null;
+}
+
+export interface TaskItem {
+  id: number;
+  account_id: number;
+  title: string;
+  description: string | null;
+  status: 'ongoing' | 'completed';
+  priority: 'low' | 'medium' | 'high';
+  due_date: string | null;
+  completed_at: string | null;
+  created_at: string;
+}
+
+export interface NoteItem {
+  id: number;
+  account_id: number;
+  title: string;
+  body: string | null;
+  is_pinned: boolean;
+  color: string | null;
+  updated_at: string;
+  created_at: string;
+}
+
+export interface ReportSettings {
+  id?: number;
+  account_id: number;
+  logo_url: string | null;
+  company_name: string | null;
+  subtitle: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  signature_url: string | null;
+  signer_name: string | null;
+  signer_designation: string | null;
+  currency_symbol: string;
+  entry_order: 'chronological' | 'income_first';
+  report_locale: 'bn' | 'en';
+}
+
+export interface GeneratedReport {
+  id: number;
+  type: 'income' | 'expense' | 'both';
+  range_type: 'daily' | 'monthly' | 'yearly' | 'custom';
+  date_from: string;
+  date_to: string;
+  status: 'pending' | 'ready' | 'failed';
+  download_url: string | null;
+  created_at: string;
+}
+
+export interface NotificationItem {
+  id: number;
+  type: string;
+  title: string;
+  body: string;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface StarEntry {
+  id: number;
+  delta: number;
+  reason: string;
+  balance_after: number;
+  created_at: string;
+}
+
+export interface AccountMember {
+  id: number;
+  user_id: number;
+  name: string;
+  email: string;
+  role: 'owner' | 'admin' | 'editor' | 'viewer';
+  joined_at: string;
+}
+
+export interface PlanItem {
+  id: number;
+  slug: string;
+  name: string;
+  name_bn: string;
+  price_monthly: string;
+  currency: string;
+  features: string[];
+  is_current?: boolean;
+}
+
+export interface ActivityLogItem {
+  id: number;
+  action: string;
+  entity_type: string | null;
+  entity_id: number | null;
+  meta: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface RecurringTransaction {
+  id: number;
+  account_id: number;
+  type: 'income' | 'expense';
+  amount: string;
+  currency: string;
+  exchange_rate: string;
+  category_id: number | null;
+  category?: Category | null;
+  wallet_id: number | null;
+  wallet?: Wallet | null;
+  description: string | null;
+  frequency: 'daily' | 'weekly' | 'monthly' | 'yearly';
+  next_run_date: string;
+  end_date: string | null;
+  is_active: boolean;
+  last_run_at: string | null;
+}
+
+export interface TransactionAnalytics {
+  month: string;
+  total_income: string;
+  total_expense: string;
+  net_balance: string;
+  category_breakdown: {
+    category_id: number | null;
+    category_name: string;
+    type: 'income' | 'expense';
+    color: string;
+    total: string;
+    count: number;
+  }[];
+  daily_totals: {
+    date: string;
+    income: string;
+    expense: string;
+    net: string;
+    count: number;
+  }[];
+}
