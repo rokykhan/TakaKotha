@@ -295,3 +295,158 @@ export function AppShell() {
         {sidebarContent(false)}
       </aside>
 
+      {/* Mobile Drawer */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px]"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-white dark:bg-slate-900 shadow-2xl">
+            {sidebarContent(true)}
+          </aside>
+        </div>
+      )}
+
+      {/* Main Column */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Global Top Bar — matched to airy reference layout + custom appbar theme */}
+        <header className={cn('sticky top-0 z-30 h-[72px] border-b backdrop-blur px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 transition-colors', barStyle.bar)}>
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className={cn('lg:hidden rounded-xl p-2', barStyle.icon)}
+              aria-label="Open menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+
+            <h1 className={cn('text-xl sm:text-2xl font-bold tracking-tight truncate', barStyle.text)}>
+              {activeNav ? t(activeNav.labelKey) : t('nav.home')}
+            </h1>
+
+            {/* Subtle Account Switcher (when user has multiple accounts) */}
+            {accounts.length > 1 && activeAccount && (
+              <div className="hidden sm:flex relative items-center ml-2">
+                <select
+                  value={activeAccount.id}
+                  onChange={(e) => setActiveAccount(Number(e.target.value))}
+                  aria-label="Select account"
+                  className={cn(
+                    'appearance-none rounded-full border pl-3 pr-7 py-1 text-xs font-medium focus:outline-none max-w-[180px] truncate cursor-pointer',
+                    isColoredBar
+                      ? 'border-white/30 bg-white/15 text-white'
+                      : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                  )}
+                >
+                  {accounts.map((acc) => (
+                    <option key={acc.id} value={acc.id} className="text-slate-900">
+                      {acc.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className={cn('pointer-events-none absolute right-2 h-3.5 w-3.5', isColoredBar ? 'text-white/80' : 'text-slate-400')} />
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
+            {/* Warm peach streak / star pill */}
+            <Link
+              to="/stars"
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-bold transition-colors',
+                isColoredBar
+                  ? 'bg-white/20 border-white/30 text-white hover:bg-white/30'
+                  : 'bg-[#fff1e6] dark:bg-amber-900/30 border-[#ffd8be] dark:border-amber-800/60 text-[#c2410c] dark:text-amber-300 hover:bg-[#ffe4d0]'
+              )}
+              title={t('common.starBalance')}
+            >
+              <Flame className={cn('h-4 w-4', isColoredBar ? 'fill-amber-200 text-amber-100' : 'fill-[#f97316] text-[#ea580c]')} />
+              <span>{formatDigits(user?.star_balance ?? 0, numeralStyle)}</span>
+            </Link>
+
+            {/* Privacy toggle */}
+            <button
+              type="button"
+              onClick={handleTogglePrivacy}
+              className={cn(
+                'rounded-full p-2 transition-colors cursor-pointer',
+                privacyMode && !isColoredBar
+                  ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300'
+                  : barStyle.icon
+              )}
+              title={privacyMode ? t('common.privacyShow') : t('common.privacyHide')}
+              aria-label="Toggle privacy mode"
+            >
+              {privacyMode ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+            </button>
+
+            {/* Dark mode */}
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              className={cn('rounded-full p-2 transition-colors cursor-pointer', barStyle.icon)}
+              title={theme === 'dark' ? t('common.lightMode') : t('common.darkMode')}
+              aria-label="Toggle theme"
+            >
+              {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+            </button>
+
+            {/* Notifications with numeric unread badge */}
+            <Link
+              to="/notifications"
+              className={cn('relative rounded-full p-2 transition-colors', barStyle.icon)}
+              title={t('common.notifications')}
+              aria-label="Notifications"
+            >
+              <Bell className="h-5 w-5" />
+              {(unreadQuery.data?.unread_count ?? 0) > 0 && (
+                <span className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-[10px] font-bold text-white flex items-center justify-center ring-2 ring-white dark:ring-slate-900">
+                  {formatDigits(
+                    unreadQuery.data!.unread_count > 99 ? '99+' : unreadQuery.data!.unread_count,
+                    numeralStyle
+                  )}
+                </span>
+              )}
+            </Link>
+
+            <div className={cn('hidden sm:block h-7 w-px mx-1', isColoredBar ? 'bg-white/25' : 'bg-slate-200 dark:bg-slate-800')} />
+
+            {/* User profile pill (Avatar + Name + Email) */}
+            <Link
+              to="/profile"
+              className={cn('hidden sm:flex items-center gap-2.5 rounded-2xl pl-1 pr-2 py-1 transition-colors', isColoredBar ? 'hover:bg-white/15' : 'hover:bg-slate-100/80 dark:hover:bg-slate-800')}
+            >
+              <div className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold shadow-sm', isColoredBar ? 'bg-white text-slate-900' : 'bg-[#064e3b] text-white')}>
+                {user?.name?.charAt(0).toUpperCase() || 'A'}
+              </div>
+              <div className="text-left leading-tight max-w-[170px]">
+                <p className={cn('text-sm font-semibold truncate', barStyle.text)}>
+                  {user?.name}
+                </p>
+                <p className={cn('text-[11px] truncate', barStyle.muted)}>
+                  {user?.email}
+                </p>
+              </div>
+              <ChevronDown className={cn('h-4 w-4 shrink-0', isColoredBar ? 'text-white/80' : 'text-slate-400')} />
+            </Link>
+          </div>
+        </header>
+
+        {/* Page body */}
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 max-w-7xl w-full mx-auto">
+          <Outlet />
+        </main>
+      </div>
+
+      {/* Qora Live Support Chat Drawer */}
+      {supportOpen && (
+        <div className="fixed bottom-4 right-4 z-[60] w-[calc(100vw-2rem)] sm:w-96 h-[520px] max-h-[82vh]">
+          <SupportChatPanel onClose={() => setSupportOpen(false)} />
+        </div>
+      )}
+    </div>
+  );
+}
