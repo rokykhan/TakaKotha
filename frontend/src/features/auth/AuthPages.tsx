@@ -253,3 +253,132 @@ export function ResetPasswordPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token) {
+      setError(t('auth.resetInvalidToken'));
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      await apiRequest('/auth/reset-password', {
+        method: 'POST',
+        body: {
+          token,
+          email: email.trim(),
+          password,
+          password_confirmation: passwordConfirmation,
+        },
+      });
+      setDone(true);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t('auth.resetInvalidToken'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthShell title={t('auth.resetTitle')} subtitle={t('auth.resetSubtitle')}>
+      {done ? (
+        <div className="space-y-4 text-center">
+          <p className="text-sm text-emerald-700 dark:text-emerald-300">
+            {t('auth.resetSuccess')}
+          </p>
+          <Link to="/login" className="inline-block text-sm font-medium text-brand-600">
+            {t('auth.backToLogin')}
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={onSubmit} className="space-y-4">
+          {error && (
+            <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-3.5 py-2.5 text-sm text-rose-700 dark:text-rose-300">
+              {error}
+            </div>
+          )}
+          <Field label={t('auth.email')}>
+            <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          </Field>
+          <Field label={t('auth.newPassword')}>
+            <Input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
+          <Field label={t('auth.confirmPassword')}>
+            <Input type="password" required minLength={8} value={passwordConfirmation} onChange={(e) => setPasswordConfirmation(e.target.value)} />
+          </Field>
+          <Button type="submit" className="w-full" loading={loading}>
+            {t('auth.resetButton')}
+          </Button>
+          <p className="text-center text-xs">
+            <Link to="/login" className="text-slate-500 hover:text-brand-600">
+              {t('auth.backToLogin')}
+            </Link>
+          </p>
+        </form>
+      )}
+    </AuthShell>
+  );
+}
+
+export function RestoreAccountPage() {
+  const { t } = useTranslation();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [restored, setRestored] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      await apiRequest('/auth/restore-account', {
+        method: 'POST',
+        body: { email: email.trim(), password },
+      });
+      setRestored(true);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'অ্যাকাউন্ট পুনরুদ্ধার করা যায়নি');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthShell title={t('auth.restoreTitle')} subtitle={t('auth.restoreSubtitle')}>
+      {restored ? (
+        <div className="space-y-4 text-center">
+          <p className="text-sm text-emerald-700 dark:text-emerald-300">
+            {t('auth.restoreSuccess')}
+          </p>
+          <Link to="/login" className="inline-block text-sm font-medium text-brand-600">
+            {t('auth.backToLogin')}
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={onSubmit} className="space-y-4">
+          {error && (
+            <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-3.5 py-2.5 text-sm text-rose-700 dark:text-rose-300">
+              {error}
+            </div>
+          )}
+          <Field label={t('auth.email')}>
+            <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          </Field>
+          <Field label={t('auth.password')}>
+            <Input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
+          <Button type="submit" className="w-full" loading={loading}>
+            {t('auth.restoreButton')}
+          </Button>
+          <p className="text-center text-xs">
+            <Link to="/login" className="text-slate-500 hover:text-brand-600">
+              {t('auth.backToLogin')}
+            </Link>
+          </p>
+        </form>
+      )}
+    </AuthShell>
+  );
+}
