@@ -256,3 +256,125 @@ export function BudgetsPage() {
                 </div>
               )}
 
+              {/* Mode toggle: পার্সেন্টেজ | ফিক্স টাকা */}
+              <div className="grid grid-cols-2 rounded-2xl bg-[#f4f5f7] dark:bg-slate-800 p-1">
+                <button
+                  type="button"
+                  onClick={() => setLimitMode('percent')}
+                  className={cn(
+                    'rounded-xl py-2.5 text-sm font-semibold transition-all cursor-pointer',
+                    limitMode === 'percent'
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-300'
+                  )}
+                >
+                  পার্সেন্টেজ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLimitMode('fixed')}
+                  className={cn(
+                    'rounded-xl py-2.5 text-sm font-semibold transition-all cursor-pointer',
+                    limitMode === 'fixed'
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-300'
+                  )}
+                >
+                  ফিক্স টাকা
+                </button>
+              </div>
+
+              {/* Category dropdown */}
+              <Select
+                required
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                className="h-12 rounded-2xl px-4 text-sm"
+              >
+                <option value="">ক্যাটাগরি নির্বাচন করুন</option>
+                {expenseCats.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.parent_id ? '↳ ' : ''}{c.icon ? `${c.icon} ` : ''}{c.name_bn || c.name}
+                  </option>
+                ))}
+              </Select>
+
+              {/* Large Amount / Percent box */}
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20">
+                <label className="block text-xs font-medium text-slate-500 dark:text-slate-400">
+                  {limitMode === 'percent' ? 'মাসিক আয়ের শতাংশ (%)' : `টাকার পরিমাণ (${currencySymbol})`}
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  required
+                  value={valueInput}
+                  onChange={(e) => setValueInput(e.target.value)}
+                  placeholder={limitMode === 'percent' ? '20' : '5000'}
+                  className="mt-0.5 w-full bg-transparent text-2xl font-bold text-slate-900 dark:text-white placeholder:text-slate-300 focus:outline-none tabular-nums"
+                />
+              </div>
+
+              {/* Recurrence pills: প্রতি মাস | শুধু এক মাস */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsRecurring(true)}
+                  className={cn(
+                    'rounded-2xl py-2.5 text-sm font-semibold transition-all cursor-pointer',
+                    isRecurring
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'bg-[#f4f5f7] dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                  )}
+                >
+                  প্রতি মাস
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsRecurring(false)}
+                  className={cn(
+                    'rounded-2xl py-2.5 text-sm font-semibold transition-all cursor-pointer',
+                    !isRecurring
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'bg-[#f4f5f7] dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                  )}
+                >
+                  শুধু এক মাস
+                </button>
+              </div>
+
+              {/* 8 Color Swatches */}
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">রঙ</p>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {BUDGET_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setColor(c)}
+                      className={cn(
+                        'h-9 w-9 rounded-full transition-transform cursor-pointer',
+                        color === c && 'ring-2 ring-offset-2 ring-slate-400 scale-110'
+                      )}
+                      style={{ backgroundColor: c }}
+                      aria-label={c}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {/* Full-width Royal Blue CTA */}
+              <button
+                type="submit"
+                disabled={saveMutation.isPending}
+                className="w-full h-12 rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-base font-bold shadow-lg shadow-blue-600/25 transition-colors cursor-pointer"
+              >
+                {saveMutation.isPending ? 'সংরক্ষণ হচ্ছে...' : 'অ্যাড'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
