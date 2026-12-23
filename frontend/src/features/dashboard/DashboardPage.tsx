@@ -182,3 +182,170 @@ export function DashboardPage() {
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
   const [suggestedCategory, setSuggestedCategory] = useState<Category | null>(null);
 
+  const accountId = activeAccount?.id;
+  const activeFilterCount = (typeFilter !== 'all' ? 1 : 0) + (categoryFilter ? 1 : 0) + (walletFilter ? 1 : 0);
+
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (menuOpen && menuRef.current && !menuRef.current.contains(target)) {
+        setMenuOpen(false);
+      }
+      if (filtersOpen && filterRef.current && !filterRef.current.contains(target)) {
+        setFiltersOpen(false);
+      }
+      if (modalMenuOpen && modalMenuRef.current && !modalMenuRef.current.contains(target)) {
+        setModalMenuOpen(false);
+      }
+      setRowMenuId(null);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [menuOpen, filtersOpen, modalMenuOpen]);
+
+  const dashboardQuery = useQuery({
+    queryKey: ['dashboard', accountId, scope, month, page, search, typeFilter, categoryFilter, walletFilter],
+    enabled: Boolean(accountId),
+    queryFn: () => {
+      const params = new URLSearchParams({ scope, month, page: String(page) });
+      if (search.trim()) params.set('q', search.trim());
+      if (typeFilter !== 'all') params.set('type', typeFilter);
+      if (categoryFilter) params.set('category_id', categoryFilter);
+      if (walletFilter) params.set('wallet_id', walletFilter);
+      return apiRequest<DashboardSummary>(`/accounts/${accountId}/dashboard?${params.toString()}`);
+    },
+  });
+
+  const categoriesQuery = useQuery({
+    queryKey: ['categories', accountId],
+    enabled: Boolean(accountId),
+    queryFn: () => apiRequest<{ data: Category[] }>(`/accounts/${accountId}/categories`),
+  });
+
+  const walletsQuery = useQuery({
+    queryKey: ['wallets', accountId],
+    enabled: Boolean(accountId),
+    queryFn: () =>
+      apiRequest<{
+        data: Wallet[];
+        total_balance?: string | null;
+        totals_by_currency?: Record<string, string>;
+      }>(`/accounts/${accountId}/wallets`),
+  });
+
+  const duesWidgetQuery = useQuery({
+    queryKey: ['dues-widget', accountId],
+    enabled: Boolean(accountId) && showHomeWidgets,
+    queryFn: () =>
+      apiRequest<{ summary: { receivable_total: string; payable_total: string } }>(
+        `/accounts/${accountId}/dues?per_page=1`
+      ),
+  });
+
+  const categories = categoriesQuery.data?.data ?? [];
+  const wallets = walletsQuery.data?.data ?? [];
+  const filteredCategories = categories.filter((c) => c.type === txType || c.type === 'both');
+  const categoryLabel = (c: Category) =>
+    `${c.parent_id ? '↳ ' : ''}${c.icon ? `${c.icon} ` : ''}${c.name_bn || c.name}`;
+
+  useEffect(() => {
+    if (!modalOpen || !accountId || !activeAccount?.settings?.auto_category_enabled) {
+      setSuggestedCategory(null);
+      return;
+    }
+    const q = description.trim();
+    if (q.length < 2 || categoryId) {
+      setSuggestedCategory(null);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await apiRequest<{ category: Category | null }>(
+          `/accounts/${accountId}/categories/suggest?q=${encodeURIComponent(q)}&type=${txType}`
+        );
+        setSuggestedCategory(res.category);
+      } catch {
+        setSuggestedCategory(null);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [description, txType, modalOpen, accountId, categoryId, activeAccount?.settings?.auto_category_enabled]);
+
+  const selectedWallet = wallets.find((w) => String(w.id) === walletId);
+  const effectiveCurrency = (txCurrency || selectedWallet?.currency || activeAccount?.base_currency || 'BDT').toUpperCase();
+  const baseCurrency = (activeAccount?.base_currency || 'BDT').toUpperCase();
+  const needsExchangeRate = effectiveCurrency !== baseCurrency;
+
+  const openCreateModal = (type: 'income' | 'expense' = 'expense') => {
+    setEditingTx(null);
+    setTxType(type);
+    setAmount('');
+    setTxCurrency('');
+    setExchangeRate('');
+    setCategoryId('');
+    setWalletId(wallets[0]?.id ? String(wallets[0].id) : '');
+    setDescription('');
+    setOccurredAt(todayIsoDate());
+    setEntryTime(new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }));
+    setShowModalExtras(false);
+    setModalMenuOpen(false);
+    setQuickEntryMode(false);
+    setQuickSavedCount(0);
+    setRecurringEnabled(false);
+    setReceiptFile(null);
+    setRemoveReceipt(false);
+    setFormError(null);
+    setSuggestedCategory(null);
+    setModalOpen(true);
+  };
+
+  const openEditModal = (tx: Transaction) => {
+    setEditingTx(tx);
+    setTxType(tx.type);
+    setAmount(String(Number(tx.amount)));
+    setTxCurrency(tx.currency && tx.currency !== baseCurrency ? tx.currency : '');
+    setExchangeRate(tx.currency && tx.currency !== baseCurrency ? String(Number(tx.exchange_rate)) : '');
+    setCategoryId(tx.category_id ? String(tx.category_id) : '');
+    setWalletId(tx.wallet_id ? String(tx.wallet_id) : '');
+    setDescription(tx.description || '');
+    setOccurredAt(tx.occurred_at.slice(0, 10));
+    setEntryTime(formatTimeShort(tx.created_at, 'en'));
+    setShowModalExtras(Boolean(tx.category_id || tx.wallet_id));
+    setReceiptFile(null);
+    setRemoveReceipt(false);
+    setFormError(null);
+    setSuggestedCategory(null);
+    setModalOpen(true);
+  };
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      if (!accountId) throw new Error('No account');
+      const parsedAmount = evaluateAmount(amount);
+      if (parsedAmount === null || parsedAmount <= 0) {
+        throw new ApiError('সঠিক পরিমাণ বা হিসাব লিখুন (যেমন: 20+20 বা 500)', 422);
+      }
+      const useFormData = Boolean(receiptFile) || (Boolean(editingTx) && removeReceipt);
+
+      const createRecurringIfNeeded = async () => {
+        if (!editingTx && recurringEnabled) {
+          await apiRequest(`/accounts/${accountId}/recurring`, {
+            method: 'POST',
+            body: {
+              type: txType,
+              amount: parsedAmount,
+              currency: effectiveCurrency,
+              exchange_rate: needsExchangeRate ? Number(exchangeRate) : 1,
+              category_id: categoryId ? Number(categoryId) : null,
+              wallet_id: walletId ? Number(walletId) : null,
+              description: description.trim() || null,
+              frequency: recurringConfig.frequency,
+              run_time: recurringConfig.run_time,
+              day_of_week: recurringConfig.frequency === 'weekly' ? recurringConfig.day_of_week : null,
+              day_of_month: recurringConfig.frequency === 'monthly' ? recurringConfig.day_of_month : null,
+              next_run_date: computeNextRunDate(occurredAt, recurringConfig),
+            },
+          });
+        }
+      };
+
