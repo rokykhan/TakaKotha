@@ -1,0 +1,134 @@
+import React, { useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { apiRequest, ApiError } from '@/lib/api';
+import { useAuth } from './AuthContext';
+import { Button, Card, Field, Input } from '@/components/ui';
+import { useUiStore } from '@/stores/uiStore';
+
+function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-brand-50 via-slate-50 to-emerald-50 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900 p-4">
+      <div className="w-full max-w-md">
+        <div className="mb-6 text-center">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-600 text-white text-2xl font-bold shadow-md">
+            ৳
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{title}</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>
+        </div>
+        <Card className="p-6 shadow-xl">{children}</Card>
+      </div>
+    </div>
+  );
+}
+
+export function LoginPage() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { refetchAuth } = useAuth();
+  const pushToast = useUiStore((s) => s.pushToast);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [twoFactorCode, setTwoFactorCode] = useState('');
+  const [needsTwoFactor, setNeedsTwoFactor] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await apiRequest<{ two_factor_required?: boolean }>('/auth/login', {
+        method: 'POST',
+        body: { email, password, two_factor_code: needsTwoFactor ? twoFactorCode : undefined },
+      });
+      if (res.two_factor_required) {
+        setNeedsTwoFactor(true);
+        return;
+      }
+      await refetchAuth();
+      pushToast('success', 'সফলভাবে লগইন হয়েছে');
+      navigate('/');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'লগইন করা যায়নি');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthShell title={t('auth.loginTitle')} subtitle={t('auth.loginSubtitle')}>
+      <form onSubmit={onSubmit} className="space-y-4">
+        {error && (
+          <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-3.5 py-2.5 text-sm text-rose-700 dark:text-rose-300">
+            {error}
+          </div>
+        )}
+        <Field label={t('auth.email')}>
+          <Input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com"
+          />
+        </Field>
+        <Field label={t('auth.password')}>
+          <Input
+            type="password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="••••••••"
+          />
+        </Field>
+        {needsTwoFactor && (
+          <Field label={t('auth.twoFactorCode')} hint={t('auth.twoFactorHint')}>
+            <Input
+              type="text"
+              required
+              value={twoFactorCode}
+              onChange={(e) => setTwoFactorCode(e.target.value)}
+              placeholder="123456"
+            />
+          </Field>
+        )}
+        <Button type="submit" className="w-full" size="lg" loading={loading}>
+          {needsTwoFactor ? t('auth.verifyButton') : t('auth.loginButton')}
+        </Button>
+        <div className="flex items-center justify-between text-xs pt-2 text-slate-500">
+          <Link to="/forgot-password" className="hover:text-brand-600">
+            {t('auth.forgotPassword')}
+          </Link>
+          <Link to="/register" className="font-medium text-brand-600 hover:text-brand-700">
+            {t('auth.createAccountLink')}
+          </Link>
+        </div>
+        <div className="text-center text-xs text-slate-500">
+          <Link to="/restore-account" className="hover:text-brand-600">
+            {t('auth.restoreAccountLink')}
+          </Link>
+        </div>
+        <div className="mt-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 p-3 text-xs text-slate-500 dark:text-slate-400">
+          ডেমো অ্যাকাউন্ট: <span className="font-mono text-slate-700 dark:text-slate-200">demo@aybay.local</span> / <span className="font-mono text-slate-700 dark:text-slate-200">password123</span>
+        </div>
+      </form>
+    </AuthShell>
+  );
+}
+
+export function RegisterPage() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { refetchAuth } = useAuth();
+  const pushToast = useUiStore((s) => s.pushToast);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [passwordConfirmation, setPasswordConfirmation] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
