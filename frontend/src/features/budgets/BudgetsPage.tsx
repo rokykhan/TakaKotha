@@ -104,3 +104,155 @@ export function BudgetsPage() {
 
   const budgets = budgetsQuery.data?.data ?? [];
 
+  return (
+    <div>
+      <PageHeader
+        title="বাজেট ম্যানেজমেন্ট"
+        subtitle="মাসিক ক্যাটাগরিভিত্তিক খরচের সীমা নির্ধারণ করুন"
+        actions={
+          <>
+            <div className="flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1">
+              <button
+                type="button"
+                onClick={() => setMonth((m) => shiftMonth(m, -1))}
+                className="rounded-lg p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="px-3 text-sm font-semibold min-w-[125px] text-center">
+                {formatMonthLabel(month, locale)}
+              </span>
+              <button
+                type="button"
+                onClick={() => setMonth((m) => shiftMonth(m, 1))}
+                className="rounded-lg p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+            <Button
+              className="bg-blue-600 hover:bg-blue-700"
+              onClick={() => {
+                setError(null);
+                setLimitMode('fixed');
+                setCategoryId(expenseCats[0]?.id ? String(expenseCats[0].id) : '');
+                setValueInput('');
+                setIsRecurring(true);
+                setColor(BUDGET_COLORS[0]);
+                setOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              নতুন বাজেট
+            </Button>
+          </>
+        }
+      />
+
+      {budgetsQuery.isLoading ? (
+        <PageSkeleton cards={2} />
+      ) : budgetsQuery.isError ? (
+        <ErrorState onRetry={() => void budgetsQuery.refetch()} />
+      ) : budgets.length === 0 ? (
+        <EmptyState
+          title="এই মাসের কোনো বাজেট সেট করা হয়নি"
+          description="খরচ নিয়ন্ত্রণে রাখতে ক্যাটাগরি অনুযায়ী মাসিক বাজেট যোগ করুন।"
+          action={
+            <Button className="bg-blue-600 hover:bg-blue-700" onClick={() => setOpen(true)}>
+              <Plus className="h-4 w-4" /> নতুন বাজেট যোগ করুন
+            </Button>
+          }
+        />
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {budgets.map((b) => {
+            const pct = Math.min(100, Math.round(b.percent_used));
+            const warn = b.percent_used >= b.alert_threshold_pct;
+            const barColor = b.is_over_budget ? '#e11d48' : warn ? '#f59e0b' : (b.color || '#2563eb');
+            return (
+              <Card key={b.id} className="p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className="h-3.5 w-3.5 rounded-full shrink-0"
+                      style={{ backgroundColor: b.color || '#2563eb' }}
+                    />
+                    <div>
+                      <div className="flex items-center gap-1.5">
+                        <h3 className="font-semibold text-slate-900 dark:text-slate-100">
+                          {b.category?.icon ? `${b.category.icon} ` : ''}
+                          {b.category?.name_bn || b.category?.name}
+                        </h3>
+                        {b.is_recurring && (
+                          <Badge tone="brand" className="text-[10px] py-0 inline-flex items-center gap-0.5">
+                            <Repeat className="h-2.5 w-2.5" /> প্রতি মাস
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        সীমা: <MoneyText amount={b.limit_amount} symbol={currencySymbol} />
+                        {b.limit_mode === 'percent' && b.percent_of_income && (
+                          <span> (আয়ের {formatDigits(Number(b.percent_of_income), numeralStyle)}%)</span>
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {warn && (
+                      <AlertTriangle
+                        className={cn('h-4 w-4', b.is_over_budget ? 'text-rose-500' : 'text-amber-500')}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => deleteMutation.mutate(b.id)}
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+                <div className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{ width: `${pct}%`, backgroundColor: barColor }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-xs font-medium">
+                  <span className="text-slate-600 dark:text-slate-300">
+                    ব্যয়: <MoneyText amount={b.spent_amount} symbol={currencySymbol} /> ({formatDigits(Math.round(b.percent_used), numeralStyle)}%)
+                  </span>
+                  <span className={b.is_over_budget ? 'text-rose-600' : 'text-emerald-600'}>
+                    {b.is_over_budget ? 'অতিরিক্ত: ' : 'বাকি: '}
+                    <MoneyText amount={Math.abs(Number(b.remaining_amount))} symbol={currencySymbol} />
+                  </span>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      {/* New Budget Modal (matched to uploaded screenshot) */}
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
+          <div className="relative z-10 w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4">
+            <h2 className="text-center text-xl font-bold text-slate-900 dark:text-white">
+              নতুন বাজেট যোগ করুন
+            </h2>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setError(null);
+                saveMutation.mutate();
+              }}
+              className="space-y-4"
+            >
+              {error && (
+                <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2 text-sm text-rose-600 dark:text-rose-300">
+                  {error}
+                </div>
+              )}
+
