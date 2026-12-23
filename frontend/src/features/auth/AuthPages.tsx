@@ -132,3 +132,124 @@ export function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      await apiRequest('/auth/register', {
+        method: 'POST',
+        body: { name, email, phone: phone || undefined, password, password_confirmation: passwordConfirmation },
+      });
+      await refetchAuth();
+      pushToast('success', 'অ্যাকাউন্ট তৈরি হয়েছে');
+      navigate('/');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'নিবন্ধন করা যায়নি');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthShell title={t('auth.registerTitle')} subtitle={t('auth.registerSubtitle')}>
+      <form onSubmit={onSubmit} className="space-y-4">
+        {error && (
+          <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-3.5 py-2.5 text-sm text-rose-700 dark:text-rose-300">
+            {error}
+          </div>
+        )}
+        <Field label={t('auth.name')}>
+          <Input required value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label={t('auth.email')}>
+          <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+        </Field>
+        <Field label={t('auth.phoneOptional')}>
+          <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="017XXXXXXXX" />
+        </Field>
+        <Field label={t('auth.password')}>
+          <Input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Field>
+        <Field label={t('auth.confirmPassword')}>
+          <Input type="password" required minLength={8} value={passwordConfirmation} onChange={(e) => setPasswordConfirmation(e.target.value)} />
+        </Field>
+        <Button type="submit" className="w-full" size="lg" loading={loading}>
+          {t('auth.registerButton')}
+        </Button>
+        <p className="text-center text-xs text-slate-500 pt-1">
+          {t('auth.alreadyHaveAccount')}{' '}
+          <Link to="/login" className="font-medium text-brand-600 hover:text-brand-700">
+            {t('auth.loginButton')}
+          </Link>
+        </p>
+      </form>
+    </AuthShell>
+  );
+}
+
+export function ForgotPasswordPage() {
+  const { t } = useTranslation();
+  const [email, setEmail] = useState('');
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      await apiRequest('/auth/forgot-password', { method: 'POST', body: { email } });
+      setSent(true);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'রিসেট লিংক পাঠানো যায়নি');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthShell title={t('auth.forgotTitle')} subtitle={t('auth.forgotSubtitle')}>
+      {sent ? (
+        <div className="space-y-4 text-center">
+          <p className="text-sm text-emerald-700 dark:text-emerald-300">
+            {t('auth.forgotSent')}
+          </p>
+          <Link to="/login" className="inline-block text-sm font-medium text-brand-600">
+            {t('auth.backToLogin')}
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={onSubmit} className="space-y-4">
+          {error && <p className="text-sm text-rose-600">{error}</p>}
+          <Field label={t('auth.email')}>
+            <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          </Field>
+          <Button type="submit" className="w-full" loading={loading}>
+            {t('auth.sendResetLink')}
+          </Button>
+          <p className="text-center text-xs">
+            <Link to="/login" className="text-slate-500 hover:text-brand-600">
+              {t('auth.backToLogin')}
+            </Link>
+          </p>
+        </form>
+      )}
+    </AuthShell>
+  );
+}
+
+export function ResetPasswordPage() {
+  const { t } = useTranslation();
+  const [searchParams] = useSearchParams();
+  const token = searchParams.get('token') || '';
+  const initialEmail = searchParams.get('email') || '';
+
+  const [email, setEmail] = useState(initialEmail);
+  const [password, setPassword] = useState('');
+  const [passwordConfirmation, setPasswordConfirmation] = useState('');
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
