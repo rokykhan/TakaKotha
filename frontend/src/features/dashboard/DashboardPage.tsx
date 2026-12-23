@@ -349,3 +349,161 @@ export function DashboardPage() {
         }
       };
 
+      if (useFormData) {
+        const fd = new FormData();
+        fd.append('type', txType);
+        fd.append('amount', String(parsedAmount));
+        fd.append('currency', effectiveCurrency);
+        fd.append('exchange_rate', String(needsExchangeRate ? Number(exchangeRate) : 1));
+        if (categoryId) fd.append('category_id', categoryId);
+        if (walletId) fd.append('wallet_id', walletId);
+        if (description.trim()) fd.append('description', description.trim());
+        fd.append('occurred_at', occurredAt);
+        if (receiptFile) fd.append('receipt', receiptFile);
+        if (editingTx && removeReceipt && !receiptFile) fd.append('remove_receipt', '1');
+        if (editingTx) {
+          fd.append('_method', 'PUT');
+          return apiRequest(`/accounts/${accountId}/transactions/${editingTx.id}`, {
+            method: 'POST',
+            idempotencyKey: makeIdempotencyKey(),
+            body: fd,
+          });
+        }
+        const created = await apiRequest(`/accounts/${accountId}/transactions`, {
+          method: 'POST',
+          idempotencyKey: makeIdempotencyKey(),
+          body: fd,
+        });
+        await createRecurringIfNeeded();
+        return created;
+      }
+
+      const payload: Record<string, unknown> = {
+        type: txType,
+        amount: parsedAmount,
+        currency: effectiveCurrency,
+        exchange_rate: needsExchangeRate ? Number(exchangeRate) : 1,
+        category_id: categoryId ? Number(categoryId) : null,
+        wallet_id: walletId ? Number(walletId) : null,
+        description: description.trim() || null,
+        occurred_at: occurredAt,
+      };
+      if (editingTx) {
+        return apiRequest(`/accounts/${accountId}/transactions/${editingTx.id}`, {
+          method: 'PUT',
+          idempotencyKey: makeIdempotencyKey(),
+          body: payload,
+        });
+      }
+      const created = await apiRequest(`/accounts/${accountId}/transactions`, {
+        method: 'POST',
+        idempotencyKey: makeIdempotencyKey(),
+        body: payload,
+      });
+      await createRecurringIfNeeded();
+      return created;
+    },
+    onSuccess: () => {
+      if (!editingTx && quickEntryMode) {
+        setQuickSavedCount((n) => n + 1);
+        setAmount('');
+        setDescription('');
+        setReceiptFile(null);
+        pushToast('success', 'কুইক এন্ট্রি যোগ হয়েছে — পরেরটি লিখুন');
+      } else {
+        pushToast(
+          'success',
+          editingTx
+            ? 'হিসাব আপডেট হয়েছে'
+            : recurringEnabled
+              ? 'হিসাব ও রিকারিং নিয়ম যোগ হয়েছে'
+              : 'নতুন হিসাব যোগ হয়েছে'
+        );
+        setModalOpen(false);
+      }
+      queryClient.invalidateQueries({ queryKey: ['dashboard', accountId] });
+      queryClient.invalidateQueries({ queryKey: ['wallets', accountId] });
+      queryClient.invalidateQueries({ queryKey: ['budgets', accountId] });
+      queryClient.invalidateQueries({ queryKey: ['transactions-analytics', accountId] });
+      queryClient.invalidateQueries({ queryKey: ['recurring', accountId] });
+    },
+    onError: (err) => {
+      setFormError(err instanceof ApiError ? err.message : 'সংরক্ষণ করা যায়নি');
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (tx: Transaction) => {
+      return apiRequest(`/accounts/${accountId}/transactions/${tx.id}`, {
+        method: 'DELETE',
+        idempotencyKey: makeIdempotencyKey(),
+      });
+    },
+    onSuccess: () => {
+      pushToast('success', 'হিসাব ট্র্যাশে পাঠানো হয়েছে');
+      setDeletingTx(null);
+      queryClient.invalidateQueries({ queryKey: ['dashboard', accountId] });
+      queryClient.invalidateQueries({ queryKey: ['wallets', accountId] });
+      queryClient.invalidateQueries({ queryKey: ['budgets', accountId] });
+      queryClient.invalidateQueries({ queryKey: ['transactions-trash', accountId] });
+      queryClient.invalidateQueries({ queryKey: ['transactions-analytics', accountId] });
+    },
+    onError: (err) => {
+      pushToast('error', err instanceof ApiError ? err.message : 'মুছে ফেলা যায়নি');
+    },
+  });
+
+  const bulkDeleteMutation = useMutation({
+    mutationFn: (ids: number[]) =>
+      apiRequest<{ message: string }>(`/accounts/${accountId}/transactions/bulk-delete`, {
+        method: 'POST',
+        body: { ids },
+      }),
+    onSuccess: (res) => {
+      pushToast('success', res.message || 'নির্বাচিত লেনদেন ট্র্যাশে পাঠানো হয়েছে');
+      setSelectedIds([]);
+      setSelectionMode(false);
+      setBulkDeleteOpen(false);
+      queryClient.invalidateQueries({ queryKey: ['dashboard', accountId] });
+      queryClient.invalidateQueries({ queryKey: ['wallets', accountId] });
+      queryClient.invalidateQueries({ queryKey: ['budgets', accountId] });
+      queryClient.invalidateQueries({ queryKey: ['transactions-trash', accountId] });
+      queryClient.invalidateQueries({ queryKey: ['transactions-analytics', accountId] });
+    },
+    onError: (err) => pushToast('error', err instanceof ApiError ? err.message : 'মুছে ফেলা যায়নি'),
+  });
+
+  const summary = dashboardQuery.data;
+  const txList = summary?.transactions.data ?? [];
+
+  // Group transactions by date for the airy reference feed
+  const groupedDays = useMemo(() => {
+    const map = new Map<string, { date: string; income: number; expense: number; items: Transaction[] }>();
+    for (const tx of txList) {
+      const key = tx.occurred_at.slice(0, 10);
+      let group = map.get(key);
+      if (!group) {
+        group = { date: key, income: 0, expense: 0, items: [] };
+        map.set(key, group);
+      }
+      const amt = Number(tx.base_amount);
+      if (tx.type === 'income') group.income += amt;
+      else group.expense += amt;
+      group.items.push(tx);
+    }
+    return Array.from(map.values());
+  }, [txList]);
+
+  const totalIncNum = Number(summary?.total_income ?? 0);
+  const totalExpNum = Number(summary?.total_expense ?? 0);
+  const netBalanceNum = Number(summary?.closing_balance ?? 0);
+  const incExpSum = totalIncNum + totalExpNum;
+  const incPct = incExpSum > 0 ? Math.round((totalIncNum / incExpSum) * 100) : 0;
+  const expPct = incExpSum > 0 ? 100 - incPct : 0;
+
+  const selectedRows = txList.filter((tx) => selectedIds.includes(tx.id));
+  const selectedNet = selectedRows.reduce(
+    (acc, tx) => acc + (tx.type === 'income' ? Number(tx.base_amount) : -Number(tx.base_amount)),
+    0
+  );
+
