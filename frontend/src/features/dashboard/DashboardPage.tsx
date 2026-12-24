@@ -507,3 +507,171 @@ export function DashboardPage() {
     0
   );
 
+  const toggleSelect = (id: number) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const toggleSelectAll = () => {
+    setSelectedIds(selectedIds.length === txList.length ? [] : txList.map((tx) => tx.id));
+  };
+
+  const dismissTip = () => {
+    setTipDismissed(true);
+    try {
+      localStorage.setItem('aybay-tip-dismissed', '1');
+    } catch {
+      // ignore
+    }
+  };
+
+  const txTotalCount = summary?.transaction_count ?? 0;
+  const showOnboardingTip = !tipDismissed && txTotalCount >= 1 && txTotalCount < 4;
+
+  return (
+    <div className="pb-24">
+      {/* 2-Column Reference Layout: Feed (Left) + Sticky Summary (Right) */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] xl:grid-cols-[1fr_360px] gap-6 items-start">
+        {/* ==================== LEFT COLUMN ==================== */}
+        <div className="space-y-4 min-w-0">
+          {/* Search Bar + Filter Button + More Options (⋮) */}
+          <div className="flex items-center gap-2.5">
+            {searchAsCategory ? (
+              <div className="flex-1">
+                <select
+                  value={categoryFilter}
+                  onChange={(e) => {
+                    setCategoryFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  className="w-full h-12 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 text-sm text-slate-800 dark:text-slate-100 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer"
+                >
+                  <option value="">সব ক্যাটাগরি (কুইক ফিল্টার)</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name_bn || c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-slate-400" />
+                <input
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder={locale === 'bn' ? 'সার্চ...' : 'Search...'}
+                  className="w-full h-12 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 pl-11 pr-4 text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                />
+              </div>
+            )}
+
+            {/* Voice entry shortcut */}
+            <Link
+              to="/tools"
+              className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-600 hover:bg-teal-700 text-white shadow-sm transition-colors"
+              aria-label="বলে লিখুন"
+              title="বলে লিখুন"
+            >
+              <Mic className="h-4.5 w-4.5" />
+            </Link>
+
+            {/* Blue Filter Toggle Button */}
+            <div className="relative" ref={filterRef}>
+              <button
+                type="button"
+                onClick={() => setFiltersOpen((v) => !v)}
+                className="relative inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors cursor-pointer"
+                aria-label="Filters"
+                title="ফিল্টার"
+              >
+                <SlidersHorizontal className="h-4.5 w-4.5" />
+                {activeFilterCount > 0 && (
+                  <span className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-rose-500 text-[10px] font-bold text-white flex items-center justify-center ring-2 ring-[#f4f6fa] dark:ring-slate-950">
+                    {formatDigits(activeFilterCount, numeralStyle)}
+                  </span>
+                )}
+              </button>
+
+              {filtersOpen && (
+                <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-4 space-y-3 z-40">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">ফিল্টার</span>
+                    {activeFilterCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTypeFilter('all');
+                          setCategoryFilter('');
+                          setWalletFilter('');
+                          setPage(1);
+                        }}
+                        className="text-xs font-medium text-blue-600 hover:underline cursor-pointer"
+                      >
+                        রিসেট
+                      </button>
+                    )}
+                  </div>
+                  <Field label="ধরন">
+                    <Select
+                      value={typeFilter}
+                      onChange={(e) => {
+                        setTypeFilter(e.target.value as 'all' | 'income' | 'expense');
+                        setPage(1);
+                      }}
+                    >
+                      <option value="all">সব ধরন (আয় ও ব্যয়)</option>
+                      <option value="income">শুধু আয়</option>
+                      <option value="expense">শুধু ব্যয়</option>
+                    </Select>
+                  </Field>
+                  <Field label="ক্যাটাগরি">
+                    <Select
+                      value={categoryFilter}
+                      onChange={(e) => {
+                        setCategoryFilter(e.target.value);
+                        setPage(1);
+                      }}
+                    >
+                      <option value="">সব ক্যাটাগরি</option>
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name_bn || c.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field label="ওয়ালেট">
+                    <Select
+                      value={walletFilter}
+                      onChange={(e) => {
+                        setWalletFilter(e.target.value);
+                        setPage(1);
+                      }}
+                    >
+                      <option value="">সব ওয়ালেট</option>
+                      {wallets.map((w) => (
+                        <option key={w.id} value={w.id}>
+                          {w.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                </div>
+              )}
+            </div>
+
+            {/* White More Options Button (⋮) */}
+            <div className="relative" ref={menuRef}>
+              <button
+                type="button"
+                onClick={() => setMenuOpen((v) => !v)}
+                className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                aria-label={t('common.moreOptions')}
+                title={t('common.moreOptions')}
+              >
+                <MoreVertical className="h-4.5 w-4.5" />
+              </button>
+
