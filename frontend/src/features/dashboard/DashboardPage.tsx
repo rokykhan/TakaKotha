@@ -1512,3 +1512,192 @@ export function DashboardPage() {
                 </div>
               </div>
 
+              {/* Optional Category / Wallet / FX (toggle via ⋮ or auto-shown when FX needed) */}
+              {(showModalExtras || needsExchangeRate) && (
+                <div className="space-y-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 p-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <Field label="ক্যাটাগরি">
+                      <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                        <option value="">নির্বাচন করুন</option>
+                        {filteredCategories.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {categoryLabel(c)}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                    <Field label="ওয়ালেট">
+                      <Select
+                        value={walletId}
+                        onChange={(e) => {
+                          const nextId = e.target.value;
+                          setWalletId(nextId);
+                          const w = wallets.find((item) => String(item.id) === nextId);
+                          if (w && w.currency !== baseCurrency) {
+                            setTxCurrency(w.currency);
+                          } else if (txCurrency && (!w || w.currency === baseCurrency)) {
+                            setTxCurrency('');
+                            setExchangeRate('');
+                          }
+                        }}
+                      >
+                        <option value="">কোনো ওয়ালেট নয়</option>
+                        {wallets.map((w) => (
+                          <option key={w.id} value={w.id}>
+                            {w.name} ({w.currency})
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  </div>
+                  {needsExchangeRate && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <Field label="মুদ্রা">
+                        <Input
+                          maxLength={10}
+                          value={effectiveCurrency}
+                          onChange={(e) => setTxCurrency(e.target.value.toUpperCase())}
+                        />
+                      </Field>
+                      <Field label={`বিনিময় হার (1 ${effectiveCurrency} = ? ${baseCurrency})`}>
+                        <Input
+                          type="number"
+                          step="0.000001"
+                          min="0.000001"
+                          required
+                          value={exchangeRate}
+                          onChange={(e) => setExchangeRate(e.target.value)}
+                        />
+                      </Field>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Full-width Royal Blue CTA */}
+              <button
+                type="submit"
+                disabled={saveMutation.isPending}
+                className="w-full h-12 rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-base font-bold shadow-lg shadow-blue-600/25 transition-colors cursor-pointer"
+              >
+                {saveMutation.isPending
+                  ? 'সংরক্ষণ হচ্ছে...'
+                  : editingTx
+                    ? 'আপডেট করুন'
+                    : 'অ্যাড করুন'}
+              </button>
+            </form>
+            </div>
+
+            {/* Floating Calculator Pad beside modal on desktop */}
+            <div className="hidden lg:block">
+              <CalculatorPad value={amount} onChange={(next) => { setAmount(next); if (formError) setFormError(null); }} />
+            </div>
+          </div>
+
+          <RecurringSetupModal
+            open={recurringSetupOpen}
+            initial={recurringConfig}
+            onClose={() => setRecurringSetupOpen(false)}
+            onSave={(cfg) => {
+              setRecurringConfig(cfg);
+              setRecurringEnabled(true);
+              setRecurringSetupOpen(false);
+            }}
+          />
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(deletingTx)}
+        onClose={() => setDeletingTx(null)}
+        onConfirm={() => deletingTx && deleteMutation.mutate(deletingTx)}
+        title="হিসাব ট্র্যাশে পাঠাবেন?"
+        description="এই লেনদেনটি ট্র্যাশে যাবে এবং সংশ্লিষ্ট ওয়ালেট ব্যালেন্স সমন্বয় হবে। পরে পুনরুদ্ধার করতে পারবেন।"
+        loading={deleteMutation.isPending}
+      />
+
+      <ConfirmDialog
+        open={bulkDeleteOpen}
+        onClose={() => setBulkDeleteOpen(false)}
+        onConfirm={() => bulkDeleteMutation.mutate(selectedIds)}
+        title={`${formatDigits(selectedIds.length, numeralStyle)}টি লেনদেন ট্র্যাশে পাঠাবেন?`}
+        description="সব নির্বাচিত লেনদেন ট্র্যাশে যাবে এবং সংশ্লিষ্ট ওয়ালেট ব্যালেন্স সমন্বয় হবে। পরে ট্র্যাশ থেকে পুনরুদ্ধার করতে পারবেন।"
+        loading={bulkDeleteMutation.isPending}
+      />
+
+      {accountId && (
+        <>
+          <CategoriesModal
+            open={categoriesOpen}
+            onClose={() => setCategoriesOpen(false)}
+            accountId={accountId}
+            categories={categories}
+          />
+          <TrashModal
+            open={trashOpen}
+            onClose={() => setTrashOpen(false)}
+            accountId={accountId}
+            currencySymbol={currencySymbol}
+          />
+          <GraphModal
+            open={graphOpen}
+            onClose={() => setGraphOpen(false)}
+            accountId={accountId}
+            month={month}
+            currencySymbol={currencySymbol}
+          />
+          <CalendarGlanceModal
+            open={calendarOpen}
+            onClose={() => setCalendarOpen(false)}
+            accountId={accountId}
+            month={month}
+            currencySymbol={currencySymbol}
+          />
+          <QuickEntryModal
+            open={quickOpen}
+            onClose={() => setQuickOpen(false)}
+            accountId={accountId}
+            categories={categories}
+            wallets={wallets}
+            baseCurrency={baseCurrency}
+          />
+          <RecurringModal
+            open={recurringOpen}
+            onClose={() => setRecurringOpen(false)}
+            accountId={accountId}
+            categories={categories}
+            wallets={wallets}
+            currencySymbol={currencySymbol}
+          />
+        </>
+      )}
+      <Modal
+        open={Boolean(previewReceiptUrl)}
+        onClose={() => setPreviewReceiptUrl(null)}
+        title="রসিদ প্রিভিউ"
+        maxWidthClass="max-w-2xl"
+      >
+        {previewReceiptUrl && (
+          <div className="space-y-3">
+            <img
+              src={previewReceiptUrl}
+              alt="Receipt"
+              className="max-h-[70vh] w-full object-contain rounded-xl bg-slate-100 dark:bg-slate-800"
+            />
+            <div className="flex justify-end">
+              <a
+                href={previewReceiptUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm font-medium text-blue-600 hover:underline"
+              >
+                নতুন ট্যাবে খুলুন →
+              </a>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}
