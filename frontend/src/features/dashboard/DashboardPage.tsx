@@ -1345,3 +1345,170 @@ export function DashboardPage() {
                 </div>
               )}
 
+              {/* Row 1: Date & Time pills (left) + আয় / ব্যয় pill toggle (right) */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const el = dateInputRef.current;
+                      if (el && 'showPicker' in el && typeof el.showPicker === 'function') {
+                        el.showPicker();
+                      } else {
+                        el?.focus();
+                      }
+                    }}
+                    className="relative rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700 px-3.5 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer"
+                  >
+                    {formatDateDisplay(occurredAt, locale)}
+                    <input
+                      ref={dateInputRef}
+                      type="date"
+                      required
+                      value={occurredAt}
+                      onChange={(e) => setOccurredAt(e.target.value)}
+                      className="sr-only"
+                      tabIndex={-1}
+                    />
+                  </button>
+                  <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+                    {entryTime || new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}
+                  </span>
+                </div>
+
+                <div className="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800 p-1">
+                  <button
+                    type="button"
+                    onClick={() => { setTxType('income'); setCategoryId(''); }}
+                    className={cn(
+                      'rounded-full px-4 py-1 text-xs font-bold transition-all cursor-pointer',
+                      txType === 'income'
+                        ? 'bg-emerald-600 text-white shadow-sm'
+                        : 'text-slate-600 dark:text-slate-300'
+                    )}
+                  >
+                    আয়
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setTxType('expense'); setCategoryId(''); }}
+                    className={cn(
+                      'rounded-full px-4 py-1 text-xs font-bold transition-all cursor-pointer',
+                      txType === 'expense'
+                        ? 'bg-[#dc2626] text-white shadow-sm'
+                        : 'text-slate-600 dark:text-slate-300'
+                    )}
+                  >
+                    ব্যয়
+                  </button>
+                </div>
+              </div>
+
+              {/* Row 2: Amount box with calculator support (e.g. 20+20, ৫০×২) + inline Receipt button */}
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3 flex items-center justify-between gap-3 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20 transition-all">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <label className="block text-xs font-medium text-slate-500 dark:text-slate-400">
+                      টাকার পরিমাণ লিখুন
+                    </label>
+                    {isCalculation(amount) && evaluateAmount(amount) !== null && (
+                      <span className="rounded-full bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 text-[11px] font-bold text-blue-600 dark:text-blue-300 tabular-nums">
+                        = {formatDigits(evaluateAmount(amount)!, numeralStyle)}
+                      </span>
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    required
+                    autoFocus
+                    value={amount}
+                    onChange={(e) => {
+                      setAmount(e.target.value);
+                      if (formError) setFormError(null);
+                    }}
+                    placeholder="0 (যেমন: 20+20)"
+                    className="mt-0.5 w-full bg-transparent text-3xl font-bold text-slate-900 dark:text-white placeholder:text-slate-300 placeholder:text-lg focus:outline-none tabular-nums"
+                  />
+                </div>
+                <input
+                  ref={receiptInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] ?? null;
+                    setReceiptFile(file);
+                    if (file) setRemoveReceipt(false);
+                  }}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => receiptInputRef.current?.click()}
+                  className={cn(
+                    'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors cursor-pointer',
+                    receiptFile || (editingTx?.receipt_url && !removeReceipt)
+                      ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300'
+                      : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  )}
+                  title="রসিদের ছবি বা PDF যোগ করুন"
+                  aria-label="Upload receipt"
+                >
+                  <ImagePlus className="h-6 w-6 stroke-[1.75]" />
+                </button>
+              </div>
+
+              {/* Attached receipt status chip */}
+              {receiptFile && (
+                <div className="flex items-center justify-between rounded-xl bg-blue-50 dark:bg-blue-900/20 px-3 py-1.5 text-xs text-blue-700 dark:text-blue-300">
+                  <span className="truncate font-medium">রসিদ: {receiptFile.name}</span>
+                  <button type="button" onClick={() => setReceiptFile(null)} className="text-rose-600 hover:underline ml-2 shrink-0 cursor-pointer">
+                    সরান
+                  </button>
+                </div>
+              )}
+              {editingTx?.receipt_url && !removeReceipt && !receiptFile && (
+                <div className="flex items-center justify-between rounded-xl bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewReceiptUrl(editingTx.receipt_url!)}
+                    className="text-blue-600 hover:underline font-medium cursor-pointer"
+                  >
+                    বর্তমান রসিদ দেখুন
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRemoveReceipt(true)}
+                    className="text-rose-600 hover:underline cursor-pointer"
+                  >
+                    সরিয়ে ফেলুন
+                  </button>
+                </div>
+              )}
+
+              {/* Row 3: Description textarea with Receipt icon */}
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3.5 flex items-start gap-2.5 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20 transition-all">
+                <ReceiptText className="h-5 w-5 text-slate-400 mt-0.5 shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <textarea
+                    rows={3}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="বিবরণ (অপশনাল)"
+                    className="w-full resize-y bg-transparent text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none"
+                  />
+                  {suggestedCategory && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCategoryId(String(suggestedCategory.id));
+                        setSuggestedCategory(null);
+                      }}
+                      className="mt-1 inline-flex items-center gap-1 rounded-full bg-blue-50 dark:bg-blue-900/30 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300 cursor-pointer"
+                    >
+                      প্রস্তাবিত: {suggestedCategory.name_bn || suggestedCategory.name}
+                    </button>
+                  )}
+                </div>
+              </div>
+
