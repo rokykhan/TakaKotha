@@ -330,3 +330,128 @@ export function CategoriesModal({
   );
 }
 
+// ---------------------------------------------------------------------------
+// 2. Trash Modal (ট্র্যাশ)
+// ---------------------------------------------------------------------------
+export function TrashModal({
+  open,
+  onClose,
+  accountId,
+  currencySymbol,
+}: {
+  open: boolean;
+  onClose: () => void;
+  accountId: number;
+  currencySymbol: string;
+}) {
+  const locale = useUiStore((s) => s.locale);
+  const pushToast = useUiStore((s) => s.pushToast);
+  const queryClient = useQueryClient();
+  const [page, setPage] = useState(1);
+
+  const trashQuery = useQuery({
+    queryKey: ['transactions-trash', accountId, page],
+    enabled: open && Boolean(accountId),
+    queryFn: () =>
+      apiRequest<{ data: Transaction[]; meta?: PaginationMeta }>(
+        `/accounts/${accountId}/transactions/trash?page=${page}`
+      ),
+  });
+
+  const restoreMutation = useMutation({
+    mutationFn: (id: number) =>
+      apiRequest(`/accounts/${accountId}/transactions/${id}/restore`, { method: 'POST' }),
+    onSuccess: () => {
+      pushToast('success', 'লেনদেন পুনরুদ্ধার করা হয়েছে');
+      queryClient.invalidateQueries({ queryKey: ['transactions-trash', accountId] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard', accountId] });
+      queryClient.invalidateQueries({ queryKey: ['wallets', accountId] });
+    },
+    onError: (err) => pushToast('error', err instanceof ApiError ? err.message : 'পুনরুদ্ধার করা যায়নি'),
+  });
+
+  const forceDeleteMutation = useMutation({
+    mutationFn: (id: number) =>
+      apiRequest(`/accounts/${accountId}/transactions/${id}/force`, { method: 'DELETE' }),
+    onSuccess: () => {
+      pushToast('success', 'স্থায়ীভাবে মুছে ফেলা হয়েছে');
+      queryClient.invalidateQueries({ queryKey: ['transactions-trash', accountId] });
+    },
+    onError: (err) => pushToast('error', err instanceof ApiError ? err.message : 'মুছে ফেলা যায়নি'),
+  });
+
+  const items = trashQuery.data?.data ?? [];
+
+  return (
+    <Modal open={open} onClose={onClose} title="ট্র্যাশ (মুছে ফেলা লেনদেন)" maxWidthClass="max-w-2xl">
+      {trashQuery.isLoading ? (
+        <p className="py-6 text-center text-sm text-slate-500">লোড হচ্ছে...</p>
+      ) : items.length === 0 ? (
+        <p className="py-8 text-center text-sm text-slate-500">ট্র্যাশ খালি আছে।</p>
+      ) : (
+        <div>
+          <div className="max-h-96 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+            {items.map((tx) => (
+              <div key={tx.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                <div className="min-w-0">
+                  <p className="font-medium text-slate-900 dark:text-slate-100 truncate">
+                    {tx.description || tx.category?.name_bn || tx.category?.name || '—'}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {formatDateDisplay(tx.occurred_at, locale)}
+                    {tx.wallet?.name ? ` • ${tx.wallet.name}` : ''}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className={cn('font-semibold', tx.type === 'income' ? 'text-emerald-600' : 'text-rose-600')}>
+                    <MoneyText amount={tx.type === 'income' ? tx.amount : -Number(tx.amount)} symbol={currencySymbol} signed />
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => restoreMutation.mutate(tx.id)}
+                    loading={restoreMutation.isPending}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    পুনরুদ্ধার
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => forceDeleteMutation.mutate(tx.id)}
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/30 cursor-pointer"
+                    title="Permanently delete"
+                    aria-label="Permanently delete"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <Pagination meta={trashQuery.data?.meta} onPageChange={setPage} />
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 3. Graph Modal (গ্রাফ দেখুন)
+// ---------------------------------------------------------------------------
+export function GraphModal({
+  open,
+  onClose,
+  accountId,
+  month,
+  currencySymbol,
+}: {
+  open: boolean;
+  onClose: () => void;
+  accountId: number;
+  month: string;
+  currencySymbol: string;
+}) {
+  const locale = useUiStore((s) => s.locale);
+  const numeralStyle = useUiStore((s) => s.numeralStyle);
+  const [chartType, setChartType] = useState<'expense' | 'income'>('expense');
+
