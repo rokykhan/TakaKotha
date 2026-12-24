@@ -1032,3 +1032,152 @@ export function DashboardPage() {
                 );
               })}
 
+              {summary && summary.transactions.last_page > 1 && (
+                <Pagination
+                  meta={{
+                    current_page: summary.transactions.current_page,
+                    last_page: summary.transactions.last_page,
+                    per_page: 50,
+                    total: summary.transactions.total,
+                  }}
+                  onPageChange={setPage}
+                />
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* ==================== RIGHT COLUMN: Sticky Summary Card ==================== */}
+        <aside className="lg:sticky lg:top-[96px] space-y-4">
+          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 shadow-sm p-4 space-y-5">
+            {/* Segmented Period Switcher: আজ | ‹ ডিসেম্বর › | মোট */}
+            <div className="flex items-center gap-1 rounded-2xl bg-[#f1f3f6] dark:bg-slate-800 p-1">
+              <button
+                type="button"
+                onClick={() => { setScope('today'); setPage(1); }}
+                className={cn(
+                  'flex-1 rounded-xl py-2.5 text-sm font-semibold transition-all cursor-pointer',
+                  scope === 'today'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-900'
+                )}
+              >
+                আজ
+              </button>
+
+              <div
+                className={cn(
+                  'flex-[1.5] flex items-center justify-between rounded-xl px-1.5 py-2 text-sm font-semibold transition-all',
+                  scope === 'month'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/50 dark:hover:bg-slate-700/50'
+                )}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScope('month');
+                    setMonth((m) => shiftMonth(m, -1));
+                    setPage(1);
+                  }}
+                  className="p-0.5 rounded-lg hover:bg-white/15 cursor-pointer"
+                  aria-label="Previous month"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setScope('month'); setPage(1); }}
+                  className="truncate px-1 cursor-pointer"
+                >
+                  {shortMonthName(month, locale)}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScope('month');
+                    setMonth((m) => shiftMonth(m, 1));
+                    setPage(1);
+                  }}
+                  className="p-0.5 rounded-lg hover:bg-white/15 cursor-pointer"
+                  aria-label="Next month"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => { setScope('all'); setPage(1); }}
+                className={cn(
+                  'flex-1 rounded-xl py-2.5 text-sm font-semibold transition-all cursor-pointer',
+                  scope === 'all'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-900'
+                )}
+              >
+                মোট
+              </button>
+            </div>
+
+            {/* 3-Column Metrics Row: আয় | ব্যয় | অবশিষ্ট */}
+            <div className="grid grid-cols-3 gap-2 text-center pb-1">
+              <div>
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">আয়</p>
+                <p className="mt-1 text-lg sm:text-xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                  <MoneyText amount={totalIncNum} symbol="" />
+                </p>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">ব্যয়</p>
+                <p className="mt-1 text-lg sm:text-xl font-bold text-rose-600 dark:text-rose-400 tabular-nums">
+                  <MoneyText amount={totalExpNum} symbol="" />
+                </p>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">অবশিষ্ট</p>
+                <p className="mt-1 text-lg sm:text-xl font-bold text-blue-600 dark:text-blue-400 tabular-nums">
+                  <MoneyText amount={netBalanceNum} symbol="" />
+                </p>
+              </div>
+            </div>
+
+            {/* Optional opening carryover note */}
+            {scope === 'month' && Number(summary?.opening_balance ?? 0) !== 0 && (
+              <div className="border-t border-slate-100 dark:border-slate-800 pt-3 flex items-center justify-between text-xs text-slate-500">
+                <span>প্রারম্ভিক ব্যালেন্স</span>
+                <span className="font-semibold text-slate-700 dark:text-slate-200">
+                  <MoneyText amount={summary?.opening_balance ?? 0} symbol={currencySymbol} />
+                </span>
+              </div>
+            )}
+            {scope === 'month' && summary?.carryover_mode === 'wallet_balances' && Number(summary?.period_adjustments ?? 0) !== 0 && (
+              <div className="flex items-center justify-between text-[11px] text-slate-500">
+                <span>দেনা-পাওনা / সঞ্চয় সমন্বয়</span>
+                <span className="font-semibold">
+                  <MoneyText amount={summary?.period_adjustments ?? 0} symbol={currencySymbol} signed />
+                </span>
+              </div>
+            )}
+
+            {/* Optional Monthly Percentage Bar */}
+            {showMonthlyPercentBar && (
+              <div className="border-t border-slate-100 dark:border-slate-800 pt-3 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-semibold">
+                  <span className="text-emerald-600 dark:text-emerald-400">
+                    আয় {formatDigits(incPct, numeralStyle)}%
+                  </span>
+                  <span className="text-rose-600 dark:text-rose-400">
+                    ব্যয় {formatDigits(expPct, numeralStyle)}%
+                  </span>
+                </div>
+                <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                  {incPct > 0 && <div className="bg-emerald-500 transition-all" style={{ width: `${incPct}%` }} />}
+                  {expPct > 0 && <div className="bg-rose-500 transition-all" style={{ width: `${expPct}%` }} />}
+                </div>
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
+
