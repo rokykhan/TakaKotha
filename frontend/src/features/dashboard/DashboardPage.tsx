@@ -859,3 +859,176 @@ export function DashboardPage() {
             </div>
           )}
 
+          {/* Date-Grouped Transaction Feed */}
+          {dashboardQuery.isLoading ? (
+            <PageSkeleton cards={2} />
+          ) : dashboardQuery.isError ? (
+            <ErrorState onRetry={() => void dashboardQuery.refetch()} />
+          ) : groupedDays.length === 0 ? (
+            <Card className="p-8">
+              <EmptyState
+                icon={<SlidersHorizontal className="h-7 w-7" />}
+                title={t('dashboard.emptyTitle')}
+                description={t('dashboard.emptyDesc')}
+                action={
+                  <div className="flex items-center gap-2">
+                    <Button variant="income" onClick={() => openCreateModal('income')}>
+                      <Plus className="h-4 w-4" /> {t('dashboard.addIncome')}
+                    </Button>
+                    <Button variant="expense" onClick={() => openCreateModal('expense')}>
+                      <Minus className="h-4 w-4" /> {t('dashboard.addExpense')}
+                    </Button>
+                  </div>
+                }
+              />
+            </Card>
+          ) : (
+            <div className="space-y-5">
+              {groupedDays.map((group) => {
+                const dayNet = group.income - group.expense;
+                return (
+                  <section key={group.date} className="space-y-2">
+                    {/* Day header row: Date left, compact daily totals right */}
+                    <div className="flex items-center justify-between px-1.5 text-xs">
+                      <span className="font-semibold text-slate-700 dark:text-slate-300">
+                        {formatDateDisplay(group.date, locale)}
+                      </span>
+                      <div className="flex items-center gap-3 font-semibold tabular-nums">
+                        <span className="text-slate-400 font-medium">মোট</span>
+                        <span className="text-emerald-600 dark:text-emerald-400">
+                          <MoneyText amount={group.income} symbol="" />
+                        </span>
+                        <span className="text-rose-600 dark:text-rose-400">
+                          <MoneyText amount={group.expense} symbol="" />
+                        </span>
+                        <span className="text-blue-600 dark:text-blue-400">
+                          <MoneyText amount={dayNet} symbol="" />
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Soft green / rose entry cards */}
+                    <div className="space-y-2">
+                      {group.items.map((tx) => {
+                        const isInc = tx.type === 'income';
+                        const catLabel = tx.category?.name_bn || tx.category?.name;
+                        const primaryText = tx.description
+                          ? (showDescriptionLabel ? `বিবরণ: ${tx.description}` : tx.description)
+                          : (showDescriptionLabel
+                              ? `বিবরণ: ${catLabel || (isInc ? 'আয়' : 'ব্যয়')}`
+                              : (catLabel || (isInc ? 'আয়' : 'ব্যয়')));
+                        const timeLabel = formatTimeShort(tx.created_at, locale);
+
+                        return (
+                          <div
+                            key={tx.id}
+                            className={cn(
+                              'relative flex items-center gap-3.5 rounded-2xl px-4 py-3.5 border transition-all',
+                              isInc
+                                ? 'bg-[#f2faf4] dark:bg-emerald-950/25 border-emerald-100/80 dark:border-emerald-900/40'
+                                : 'bg-[#fdf4f4] dark:bg-rose-950/25 border-rose-100/80 dark:border-rose-900/40',
+                              selectionMode && selectedIds.includes(tx.id) && 'ring-2 ring-blue-500'
+                            )}
+                          >
+                            {selectionMode && (
+                              <input
+                                type="checkbox"
+                                checked={selectedIds.includes(tx.id)}
+                                onChange={() => toggleSelect(tx.id)}
+                                className="h-4 w-4 shrink-0 rounded accent-blue-600 cursor-pointer"
+                              />
+                            )}
+
+                            {/* Circular + / - indicator */}
+                            <div
+                              className={cn(
+                                'flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-bold',
+                                isInc
+                                  ? 'bg-[#dcf2e2] dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-[#f9dedf] dark:bg-rose-900/60 text-rose-700 dark:text-rose-300'
+                              )}
+                            >
+                              {isInc ? <Plus className="h-4 w-4 stroke-[2.5]" /> : <Minus className="h-4 w-4 stroke-[2.5]" />}
+                            </div>
+
+                            {/* Description + meta */}
+                            <div className="flex-1 min-w-0">
+                              <p className="text-[15px] font-medium text-slate-900 dark:text-slate-100 truncate">
+                                {primaryText}
+                              </p>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                                {timeLabel && <span>{timeLabel}</span>}
+                                {catLabel && tx.description && (
+                                  <Badge tone={isInc ? 'emerald' : 'rose'} className="py-0 text-[10px]">
+                                    {catLabel}
+                                  </Badge>
+                                )}
+                                {tx.wallet?.name && <span>• {tx.wallet.name}</span>}
+                                {tx.receipt_url && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setPreviewReceiptUrl(tx.receipt_url!)}
+                                    className="inline-flex items-center gap-1 rounded-full bg-white/80 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-blue-600 dark:text-blue-300 hover:bg-blue-50 cursor-pointer"
+                                  >
+                                    <Paperclip className="h-3 w-3" />
+                                    রসিদ
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Amount */}
+                            <p
+                              className={cn(
+                                'text-base sm:text-lg font-bold tabular-nums whitespace-nowrap',
+                                isInc ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                              )}
+                            >
+                              <MoneyText amount={tx.amount} symbol="" />
+                            </p>
+
+                            {/* Row action menu */}
+                            <div className="relative shrink-0" onMouseDown={(e) => e.stopPropagation()}>
+                              <button
+                                type="button"
+                                onClick={() => setRowMenuId(rowMenuId === tx.id ? null : tx.id)}
+                                className="rounded-lg p-1.5 text-slate-400 hover:bg-white/80 hover:text-slate-700 dark:hover:bg-slate-800 cursor-pointer"
+                                aria-label="Row actions"
+                              >
+                                <MoreVertical className="h-4 w-4" />
+                              </button>
+                              {rowMenuId === tx.id && (
+                                <div className="absolute right-0 mt-1 w-36 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1 z-30">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setRowMenuId(null);
+                                      openEditModal(tx);
+                                    }}
+                                    className="flex w-full items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                    সম্পাদনা
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setRowMenuId(null);
+                                      setDeletingTx(tx);
+                                    }}
+                                    className="flex w-full items-center gap-2 px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                    ট্র্যাশে পাঠান
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                );
+              })}
+
