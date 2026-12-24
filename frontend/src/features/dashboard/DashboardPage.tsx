@@ -1181,3 +1181,167 @@ export function DashboardPage() {
         </aside>
       </div>
 
+      {/* ==================== FLOATING ACTION BUTTON (+ নতুন) & TIP ==================== */}
+      <div className="fixed bottom-6 right-6 z-30 flex items-end gap-4">
+        {showOnboardingTip && (
+          <div className="hidden sm:block max-w-[260px] rounded-2xl bg-blue-600 text-white p-4 shadow-xl shadow-blue-600/25 relative">
+            <button
+              type="button"
+              onClick={dismissTip}
+              className="absolute top-2 right-2 rounded-full p-1 text-blue-200 hover:bg-white/15 hover:text-white cursor-pointer"
+              aria-label="Dismiss tip"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+            <p className="text-sm font-bold leading-snug pr-5">দারুণ! প্রথম হিসাব হয়ে গেছে</p>
+            <p className="mt-1 text-xs text-blue-100">আজকের আরেকটা আয় বা খরচ লিখে ফেলুন</p>
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-1.5">
+                {[0, 1, 2, 3].map((i) => (
+                  <span
+                    key={i}
+                    className={cn(
+                      'h-1.5 w-4 rounded-full',
+                      i < txTotalCount ? 'bg-white' : 'bg-white/35'
+                    )}
+                  />
+                ))}
+              </div>
+              <span className="text-[11px] font-medium text-blue-100">
+                ৪টার মধ্যে {formatDigits(txTotalCount, numeralStyle)}টা
+              </span>
+            </div>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => openCreateModal('expense')}
+          className="inline-flex items-center gap-2 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white px-6 py-3.5 text-base font-bold shadow-xl shadow-blue-600/30 transition-all cursor-pointer"
+        >
+          <Plus className="h-5 w-5 stroke-[2.5]" />
+          <span>{locale === 'bn' ? 'নতুন' : 'New'}</span>
+        </button>
+      </div>
+
+      {/* ==================== CREATE / EDIT MODAL + FLOATING CALCULATOR ==================== */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div
+            className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px]"
+            onClick={() => setModalOpen(false)}
+          />
+          <div className="relative z-10 flex flex-col lg:flex-row items-center lg:items-start gap-4 w-full max-w-lg lg:max-w-[796px]">
+            {/* Main Entry Modal Card */}
+            <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-visible">
+              {/* Modal Header */}
+              <div className="flex items-center justify-between px-6 pt-5 pb-3">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                    {editingTx ? 'সম্পাদনা' : 'নতুন'}
+                  </h2>
+                  {quickEntryMode && quickSavedCount > 0 && (
+                    <Badge tone="emerald">যোগ হয়েছে: {formatDigits(quickSavedCount, numeralStyle)}</Badge>
+                  )}
+                  {recurringEnabled && !editingTx && (
+                    <Badge tone="brand">
+                      <Timer className="h-3 w-3 mr-1" /> রিকারিং
+                    </Badge>
+                  )}
+                </div>
+                <div className="flex items-center gap-1 relative" ref={modalMenuRef}>
+                  <button
+                    type="button"
+                    onClick={() => setModalMenuOpen((v) => !v)}
+                    className={cn(
+                      'rounded-full p-2 transition-colors cursor-pointer',
+                      modalMenuOpen
+                        ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30'
+                        : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                    )}
+                    title="আরও অপশন"
+                    aria-label="Entry options"
+                  >
+                    <MoreVertical className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModalOpen(false)}
+                    className="rounded-full p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+                    aria-label="Close"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+
+                  {/* Modal ⋮ Popover (matched to uploaded screenshot) */}
+                  {modalMenuOpen && (
+                    <div className="absolute right-0 top-11 w-64 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl py-2 z-50">
+                      {!editingTx && (
+                        <>
+                          <label className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+                            <span className="flex items-center gap-2.5">
+                              <Zap className="h-4.5 w-4.5 text-slate-600 dark:text-slate-300 shrink-0" />
+                              <span>
+                                <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">কুইক এন্ট্রি</span>
+                                <span className="block text-[11px] text-slate-500">বারবার লেখা এন্ট্রি এক চাপে</span>
+                              </span>
+                            </span>
+                            <input
+                              type="checkbox"
+                              checked={quickEntryMode}
+                              onChange={(e) => setQuickEntryMode(e.target.checked)}
+                              className="h-4 w-4 rounded accent-blue-600 cursor-pointer"
+                            />
+                          </label>
+                          <label className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+                            <span className="flex items-center gap-2.5">
+                              <Timer className="h-4.5 w-4.5 text-slate-600 dark:text-slate-300 shrink-0" />
+                              <span>
+                                <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">রিকারিং</span>
+                                <span className="block text-[11px] text-slate-500">নির্দিষ্ট দিনে নিজে থেকে যোগ</span>
+                              </span>
+                            </span>
+                            <input
+                              type="checkbox"
+                              checked={recurringEnabled}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setModalMenuOpen(false);
+                                  setRecurringSetupOpen(true);
+                                } else {
+                                  setRecurringEnabled(false);
+                                }
+                              }}
+                              className="h-4 w-4 rounded accent-blue-600 cursor-pointer"
+                            />
+                          </label>
+                          <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                        </>
+                      )}
+                      <label className="flex items-center justify-between gap-3 px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+                        <span className="text-sm font-medium text-slate-800 dark:text-slate-100">ক্যাটাগরি ও ওয়ালেট</span>
+                        <input
+                          type="checkbox"
+                          checked={showModalExtras}
+                          onChange={(e) => setShowModalExtras(e.target.checked)}
+                          className="h-4 w-4 rounded accent-blue-600 cursor-pointer"
+                        />
+                      </label>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveMutation.mutate();
+              }}
+              className="px-6 pb-6 space-y-4"
+            >
+              {formError && (
+                <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2 text-sm text-rose-600 dark:text-rose-300">
+                  {formError}
+                </div>
+              )}
+
