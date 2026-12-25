@@ -922,3 +922,154 @@ export function RecurringModal({
     onError: (err) => pushToast('error', err instanceof ApiError ? err.message : 'তৈরি করা যায়নি'),
   });
 
+  const toggleMutation = useMutation({
+    mutationFn: (id: number) =>
+      apiRequest(`/accounts/${accountId}/recurring/${id}/toggle`, { method: 'PATCH' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['recurring', accountId] }),
+  });
+
+  const runNowMutation = useMutation({
+    mutationFn: (id: number) =>
+      apiRequest(`/accounts/${accountId}/recurring/${id}/run-now`, { method: 'POST' }),
+    onSuccess: () => {
+      pushToast('success', 'লেনদেন তৈরি হয়েছে');
+      queryClient.invalidateQueries({ queryKey: ['recurring', accountId] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard', accountId] });
+      queryClient.invalidateQueries({ queryKey: ['wallets', accountId] });
+    },
+    onError: (err) => pushToast('error', err instanceof ApiError ? err.message : 'চালানো যায়নি'),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) =>
+      apiRequest(`/accounts/${accountId}/recurring/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      pushToast('success', 'রিপিট নিয়ম মুছে ফেলা হয়েছে');
+      queryClient.invalidateQueries({ queryKey: ['recurring', accountId] });
+    },
+  });
+
+  const rules = listQuery.data?.data ?? [];
+  const filteredCats = categories.filter((c) => c.type === type);
+
+  return (
+    <Modal open={open} onClose={onClose} title="রিপিট (পুনরাবৃত্ত লেনদেন)" maxWidthClass="max-w-2xl">
+      <div className="space-y-4">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            createMutation.mutate();
+          }}
+          className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 space-y-3"
+        >
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <Field label="ধরন">
+              <Select value={type} onChange={(e) => { setType(e.target.value as 'expense' | 'income'); setCategoryId(''); }}>
+                <option value="expense">ব্যয়</option>
+                <option value="income">আয়</option>
+              </Select>
+            </Field>
+            <Field label="পরিমাণ">
+              <Input type="number" step="0.01" min="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} />
+            </Field>
+            <Field label="পুনরাবৃত্তি">
+              <Select value={frequency} onChange={(e) => setFrequency(e.target.value as RecurringTransaction['frequency'])}>
+                <option value="daily">প্রতিদিন</option>
+                <option value="weekly">প্রতি সপ্তাহে</option>
+                <option value="monthly">প্রতি মাসে</option>
+                <option value="yearly">প্রতি বছরে</option>
+              </Select>
+            </Field>
+            <Field label="পরবর্তী তারিখ">
+              <Input type="date" required value={nextRunDate} onChange={(e) => setNextRunDate(e.target.value)} />
+            </Field>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <Field label="বিবরণ">
+              <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="যেমন: বাড়ি ভাড়া / বেতন" />
+            </Field>
+            <Field label="ক্যাটাগরি">
+              <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                <option value="">নির্বাচন করুন</option>
+                {filteredCats.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name_bn || c.name}</option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="ওয়ালেট">
+              <Select value={walletId} onChange={(e) => setWalletId(e.target.value)}>
+                <option value="">কোনো ওয়ালেট নয়</option>
+                {wallets.map((w) => (
+                  <option key={w.id} value={w.id}>{w.name}</option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+          <div className="flex justify-end">
+            <Button size="sm" type="submit" loading={createMutation.isPending}>
+              <Plus className="h-3.5 w-3.5" /> নিয়ম যোগ করুন
+            </Button>
+          </div>
+        </form>
+
+        <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800">
+          {rules.length === 0 ? (
+            <p className="p-5 text-center text-sm text-slate-500">কোনো রিপিট নিয়ম নেই।</p>
+          ) : (
+            rules.map((r) => (
+              <div key={r.id} className={cn('flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-sm', !r.is_active && 'opacity-60')}>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-slate-900 dark:text-slate-100">
+                      {r.description || r.category?.name_bn || r.category?.name || (r.type === 'income' ? 'আয়' : 'ব্যয়')}
+                    </span>
+                    <Badge tone={r.type === 'income' ? 'emerald' : 'rose'}>
+                      {FREQ_LABELS[r.frequency]}
+                    </Badge>
+                    {!r.is_active && <Badge tone="slate">বন্ধ</Badge>}
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    পরবর্তী: {formatDateDisplay(r.next_run_date, locale)}
+                    {r.wallet?.name ? ` • ${r.wallet.name}` : ''}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className={cn('font-semibold mr-1', r.type === 'income' ? 'text-emerald-600' : 'text-rose-600')}>
+                    <MoneyText amount={r.type === 'income' ? r.amount : -Number(r.amount)} symbol={currencySymbol} signed />
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => runNowMutation.mutate(r.id)}
+                    className="rounded-lg p-1.5 text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 cursor-pointer"
+                    title="Run now"
+                    aria-label="Run now"
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleMutation.mutate(r.id)}
+                    className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    title={r.is_active ? 'Pause' : 'Resume'}
+                    aria-label={r.is_active ? 'Pause' : 'Resume'}
+                  >
+                    <Pause className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteMutation.mutate(r.id)}
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/30 cursor-pointer"
+                    title="Delete"
+                    aria-label="Delete"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    </Modal>
+  );
+}
