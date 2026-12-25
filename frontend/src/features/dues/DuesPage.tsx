@@ -145,3 +145,137 @@ export function DuesPage() {
     onError: (err) => pushToast('error', err instanceof ApiError ? err.message : 'পরিশোধ করা যায়নি'),
   });
 
+  const smsMutation = useMutation({
+    mutationFn: (due: DueRecord) =>
+      apiRequest<{ message: string }>(`/accounts/${accountId}/dues/${due.id}/remind-sms`, {
+        method: 'POST',
+        idempotencyKey: makeIdempotencyKey(),
+      }),
+    onSuccess: (res) => {
+      pushToast('success', res.message || 'তাগাদা SMS কিউতে যুক্ত হয়েছে (Log মোড)');
+    },
+    onError: (err) => pushToast('error', err instanceof ApiError ? err.message : 'SMS পাঠানো যায়নি'),
+  });
+
+  const openShareModal = async (due: DueRecord) => {
+    try {
+      const res = await apiRequest<{
+        text: string;
+        whatsapp_url: string;
+        statement_pdf_url: string;
+      }>(`/accounts/${accountId}/dues/${due.id}/share-text`);
+      setShareData({ due, ...res });
+    } catch (err) {
+      pushToast('error', err instanceof ApiError ? err.message : 'স্টেটমেন্ট লোড করা যায়নি');
+    }
+  };
+
+  const copyShareText = async () => {
+    if (!shareData) return;
+    try {
+      await navigator.clipboard.writeText(shareData.text);
+      pushToast('success', 'হিসাবের বার্তা কপি হয়েছে');
+    } catch {
+      pushToast('error', 'কপি করা যায়নি');
+    }
+  };
+
+  const deleteMutation = useMutation({
+    mutationFn: (due: DueRecord) =>
+      apiRequest(`/accounts/${accountId}/dues/${due.id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      pushToast('success', 'রেকর্ড মুছে ফেলা হয়েছে');
+      setDeleteTarget(null);
+      queryClient.invalidateQueries({ queryKey: ['dues', accountId] });
+    },
+  });
+
+  const summary = duesQuery.data?.summary;
+  const dues = duesQuery.data?.dues ?? [];
+  const people = peopleQuery.data?.data ?? [];
+  const wallets = walletsQuery.data?.data ?? [];
+
+  return (
+    <div>
+      <PageHeader
+        title={t('dues.title')}
+        subtitle={t('dues.subtitle')}
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => void duesQuery.refetch()}>
+              <RefreshCw className="h-4 w-4" />
+              {t('common.refresh')}
+            </Button>
+            <Button
+              onClick={() => {
+                setFormError(null);
+                setCreateOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              {t('dues.newRecord')}
+            </Button>
+          </>
+        }
+      />
+
+      {duesQuery.isLoading ? (
+        <PageSkeleton cards={3} />
+      ) : duesQuery.isError ? (
+        <ErrorState onRetry={() => void duesQuery.refetch()} />
+      ) : (
+        <div className="space-y-6">
+          {/* Summary cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Card className="p-5">
+              <div className="flex items-center justify-between text-sm text-slate-500 dark:text-slate-400">
+                <span>মোট পাবো</span>
+                <ArrowDownLeft className="h-5 w-5 text-emerald-500" />
+              </div>
+              <p className="mt-2 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+                <MoneyText amount={summary?.receivable_total ?? 0} symbol={currencySymbol} />
+              </p>
+            </Card>
+            <Card className="p-5">
+              <div className="flex items-center justify-between text-sm text-slate-500 dark:text-slate-400">
+                <span>মোট দিবো</span>
+                <ArrowUpRight className="h-5 w-5 text-rose-500" />
+              </div>
+              <p className="mt-2 text-2xl font-bold text-rose-600 dark:text-rose-400">
+                <MoneyText amount={summary?.payable_total ?? 0} symbol={currencySymbol} />
+              </p>
+            </Card>
+            <Card className="p-5">
+              <div className="text-sm text-slate-500 dark:text-slate-400">নিট অবস্থা (মোট)</div>
+              <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">
+                <MoneyText amount={summary?.net_total ?? 0} symbol={currencySymbol} signed />
+              </p>
+            </Card>
+          </div>
+
+          {/* Tabs */}
+          <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+            {[
+              { id: 'all', label: t('dues.all') },
+              { id: 'receivable', label: t('dues.receivable') },
+              { id: 'payable', label: t('dues.payable') },
+            ].map((tb) => (
+              <button
+                key={tb.id}
+                type="button"
+                onClick={() => {
+                  setTab(tb.id as 'all' | 'receivable' | 'payable');
+                  setPage(1);
+                }}
+                className={cn(
+                  'rounded-xl px-4 py-1.5 text-sm font-semibold transition-colors cursor-pointer',
+                  tab === tb.id
+                    ? 'bg-brand-600 text-white'
+                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
+                )}
+              >
+                {tb.label}
+              </button>
+            ))}
+          </div>
+
