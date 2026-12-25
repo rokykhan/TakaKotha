@@ -387,3 +387,170 @@ export function DuesPage() {
         </div>
       )}
 
+      {/* Create Due Modal */}
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="নতুন পাওনা / দেনা রেকর্ড">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            createMutation.mutate();
+          }}
+          className="space-y-4"
+        >
+          {formError && <p className="text-sm text-rose-600">{formError}</p>}
+          <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
+            <button
+              type="button"
+              onClick={() => setDirection('receivable')}
+              className={cn(
+                'rounded-lg py-2 text-sm font-semibold cursor-pointer',
+                direction === 'receivable' ? 'bg-emerald-600 text-white' : 'text-slate-600 dark:text-slate-300'
+              )}
+            >
+              পাবো (Receivable)
+            </button>
+            <button
+              type="button"
+              onClick={() => setDirection('payable')}
+              className={cn(
+                'rounded-lg py-2 text-sm font-semibold cursor-pointer',
+                direction === 'payable' ? 'bg-rose-600 text-white' : 'text-slate-600 dark:text-slate-300'
+              )}
+            >
+              দিবো (Payable)
+            </button>
+          </div>
+          {(people.length > 0 || personSearch) && (
+            <div className="space-y-2">
+              <Field label="ব্যক্তি খুঁজুন (ঐচ্ছিক)">
+                <Input
+                  value={personSearch}
+                  onChange={(e) => setPersonSearch(e.target.value)}
+                  placeholder="নাম বা ফোন নম্বর লিখুন..."
+                />
+              </Field>
+              <Field label="আগে থেকে থাকা ব্যক্তি নির্বাচন করুন (ঐচ্ছিক)">
+                <Select value={personId} onChange={(e) => setPersonId(e.target.value)}>
+                  <option value="">নতুন ব্যক্তি যোগ করুন</option>
+                  {people.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} {p.phone ? `(${p.phone})` : ''}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+          )}
+          {!personId && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="ব্যক্তির নাম">
+                <Input required value={personName} onChange={(e) => setPersonName(e.target.value)} placeholder="যেমন: করিম মিয়া" />
+              </Field>
+              <Field label="মোবাইল নম্বর">
+                <Input value={personPhone} onChange={(e) => setPersonPhone(e.target.value)} placeholder="017XXXXXXXX" />
+              </Field>
+            </div>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="পরিমাণ">
+              <AmountInput min={0.01} required value={amount} onValueChange={setAmount} />
+            </Field>
+            <Field label="পরিশোধের সম্ভাব্য তারিখ">
+              <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            </Field>
+          </div>
+          <Field label="নোট">
+            <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setCreateOpen(false)}>বাতিল</Button>
+            <Button type="submit" loading={createMutation.isPending}>সেইভ</Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Settle Modal */}
+      <Modal open={Boolean(settleTarget)} onClose={() => setSettleTarget(null)} title="পরিশোধ রেকর্ড করুন" maxWidthClass="max-w-md">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            settleMutation.mutate();
+          }}
+          className="space-y-4"
+        >
+          <Field label="পরিশোধের পরিমাণ">
+            <AmountInput
+              min={0.01}
+              max={Number(settleTarget?.remaining_amount ?? 0)}
+              required
+              value={settleAmount}
+              onValueChange={setSettleAmount}
+            />
+          </Field>
+          <Field label="ওয়ালেট (ঐচ্ছিক)">
+            <Select value={settleWalletId} onChange={(e) => setSettleWalletId(e.target.value)}>
+              <option value="">ওয়ালেট লিংক করবেন না</option>
+              {wallets.map((w) => (
+                <option key={w.id} value={w.id}>{w.name}</option>
+              ))}
+            </Select>
+          </Field>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setSettleTarget(null)}>বাতিল</Button>
+            <Button type="submit" loading={settleMutation.isPending}>নিশ্চিত করুন</Button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget)}
+        title="রেকর্ড মুছে ফেলবেন?"
+        description="এই পাওনা/দেনা রেকর্ডটি স্থায়ীভাবে আর্কাইভ/মুছে ফেলা হবে।"
+        loading={deleteMutation.isPending}
+      />
+
+      <Modal
+        open={Boolean(shareData)}
+        onClose={() => setShareData(null)}
+        title="পাবো / দিবো হিসাব পাঠান"
+        maxWidthClass="max-w-lg"
+      >
+        {shareData && (
+          <div className="space-y-4">
+            <pre className="whitespace-pre-wrap rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-4 text-sm font-sans text-slate-800 dark:text-slate-100 leading-relaxed">
+              {shareData.text}
+            </pre>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" onClick={() => void copyShareText()}>
+                <Copy className="h-4 w-4" />
+                কপি করুন
+              </Button>
+              <a
+                href={shareData.whatsapp_url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Button size="sm" variant="secondary" className="text-emerald-700 dark:text-emerald-400">
+                  <MessageSquare className="h-4 w-4" />
+                  WhatsApp এ পাঠান
+                </Button>
+              </a>
+              <a
+                href={shareData.statement_pdf_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ml-auto"
+              >
+                <Button size="sm" variant="secondary">
+                  <FileDown className="h-4 w-4" />
+                  PDF স্টেটমেন্ট
+                </Button>
+              </a>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}
