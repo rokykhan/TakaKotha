@@ -779,3 +779,146 @@ export function QuickEntryModal({
     onError: (err) => pushToast('error', err instanceof ApiError ? err.message : 'সংরক্ষণ করা যায়নি'),
   });
 
+  return (
+    <Modal open={open} onClose={onClose} title="কুইক এন্ট্রি" maxWidthClass="max-w-md">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          addMutation.mutate();
+        }}
+        className="space-y-3.5"
+      >
+        <div className="flex items-center justify-between text-xs text-slate-500">
+          <span className="inline-flex items-center gap-1 font-medium text-brand-600">
+            <Zap className="h-3.5 w-3.5" /> দ্রুত একাধিক হিসাব যোগ করুন
+          </span>
+          {savedCount > 0 && <Badge tone="emerald">যোগ হয়েছে: {savedCount}</Badge>}
+        </div>
+        <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
+          <button
+            type="button"
+            onClick={() => { setTxType('expense'); setCategoryId(''); }}
+            className={cn('rounded-lg py-1.5 text-sm font-semibold cursor-pointer', txType === 'expense' ? 'bg-rose-600 text-white' : 'text-slate-600 dark:text-slate-300')}
+          >
+            ব্যয়
+          </button>
+          <button
+            type="button"
+            onClick={() => { setTxType('income'); setCategoryId(''); }}
+            className={cn('rounded-lg py-1.5 text-sm font-semibold cursor-pointer', txType === 'income' ? 'bg-emerald-600 text-white' : 'text-slate-600 dark:text-slate-300')}
+          >
+            আয়
+          </button>
+        </div>
+        <div className="grid grid-cols-2 gap-2.5">
+          <Field label="পরিমাণ">
+            <Input
+              type="text"
+              inputMode="decimal"
+              required
+              autoFocus
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="যেমন: 20+20"
+            />
+            {isCalculation(amount) && evaluateAmount(amount) !== null && (
+              <p className="mt-1 text-[11px] font-bold text-blue-600 dark:text-blue-300 tabular-nums">
+                = {formatDigits(evaluateAmount(amount)!, numeralStyle)}
+              </p>
+            )}
+          </Field>
+          <Field label="ক্যাটাগরি">
+            <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+              <option value="">নির্বাচন করুন</option>
+              {filteredCats.map((c) => (
+                <option key={c.id} value={c.id}>{c.name_bn || c.name}</option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+        <Field label="বিবরণ">
+          <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="সংক্ষিপ্ত বিবরণ..." />
+        </Field>
+        <div className={cn('grid gap-2.5', needsFx ? 'grid-cols-2' : 'grid-cols-1')}>
+          <Field label="ওয়ালেট">
+            <Select value={walletId} onChange={(e) => setWalletId(e.target.value)}>
+              <option value="">কোনো ওয়ালেট নয়</option>
+              {wallets.map((w) => (
+                <option key={w.id} value={w.id}>{w.name} ({w.currency})</option>
+              ))}
+            </Select>
+          </Field>
+          {needsFx && (
+            <Field label={`বিনিময় হার (${currency} → ${baseCurrency})`}>
+              <Input type="number" step="0.000001" min="0.000001" required value={exchangeRate} onChange={(e) => setExchangeRate(e.target.value)} />
+            </Field>
+          )}
+        </div>
+        <div className="flex justify-end gap-2 pt-1">
+          <Button variant="secondary" onClick={onClose}>বন্ধ করুন</Button>
+          <Button type="submit" loading={addMutation.isPending}>যোগ করুন ও পরেরটি</Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 6. Recurring Transactions Modal (রিপিট)
+// ---------------------------------------------------------------------------
+export function RecurringModal({
+  open,
+  onClose,
+  accountId,
+  categories,
+  wallets,
+  currencySymbol,
+}: {
+  open: boolean;
+  onClose: () => void;
+  accountId: number;
+  categories: Category[];
+  wallets: Wallet[];
+  currencySymbol: string;
+}) {
+  const locale = useUiStore((s) => s.locale);
+  const pushToast = useUiStore((s) => s.pushToast);
+  const queryClient = useQueryClient();
+
+  const [type, setType] = useState<'expense' | 'income'>('expense');
+  const [amount, setAmount] = useState('');
+  const [description, setDescription] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [walletId, setWalletId] = useState('');
+  const [frequency, setFrequency] = useState<RecurringTransaction['frequency']>('monthly');
+  const [nextRunDate, setNextRunDate] = useState(todayIsoDate());
+
+  const listQuery = useQuery({
+    queryKey: ['recurring', accountId],
+    enabled: open && Boolean(accountId),
+    queryFn: () => apiRequest<{ data: RecurringTransaction[] }>(`/accounts/${accountId}/recurring`),
+  });
+
+  const createMutation = useMutation({
+    mutationFn: () =>
+      apiRequest(`/accounts/${accountId}/recurring`, {
+        method: 'POST',
+        body: {
+          type,
+          amount: Number(amount),
+          category_id: categoryId ? Number(categoryId) : null,
+          wallet_id: walletId ? Number(walletId) : null,
+          description: description.trim() || null,
+          frequency,
+          next_run_date: nextRunDate,
+        },
+      }),
+    onSuccess: () => {
+      pushToast('success', 'রিপিট নিয়ম তৈরি হয়েছে');
+      setAmount('');
+      setDescription('');
+      queryClient.invalidateQueries({ queryKey: ['recurring', accountId] });
+    },
+    onError: (err) => pushToast('error', err instanceof ApiError ? err.message : 'তৈরি করা যায়নি'),
+  });
+
