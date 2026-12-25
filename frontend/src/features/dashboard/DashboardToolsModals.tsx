@@ -611,3 +611,171 @@ export function CalendarGlanceModal({
   const numeralStyle = useUiStore((s) => s.numeralStyle);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
 
+  const analyticsQuery = useQuery({
+    queryKey: ['transactions-analytics', accountId, month],
+    enabled: open && Boolean(accountId),
+    queryFn: () =>
+      apiRequest<TransactionAnalytics>(
+        `/accounts/${accountId}/transactions/analytics?month=${month}`
+      ),
+  });
+
+  const [y, m] = month.split('-').map(Number);
+  const firstWeekday = new Date(y, m - 1, 1).getDay(); // 0=Sun
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const byDate = new Map((analyticsQuery.data?.daily_totals ?? []).map((d) => [d.date, d]));
+  const weekdays = locale === 'bn'
+    ? ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহ', 'শুক্র', 'শনি']
+    : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+  const selectedData = selectedDay ? byDate.get(selectedDay) : null;
+
+  return (
+    <Modal open={open} onClose={onClose} title={`এক নজরে — ${formatMonthLabel(month, locale)}`} maxWidthClass="max-w-2xl">
+      {analyticsQuery.isLoading ? (
+        <p className="py-8 text-center text-sm text-slate-500">লোড হচ্ছে...</p>
+      ) : (
+        <div className="space-y-4">
+          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-slate-500">
+            {weekdays.map((wd) => (
+              <div key={wd} className="py-1">{wd}</div>
+            ))}
+          </div>
+          <div className="grid grid-cols-7 gap-1.5">
+            {Array.from({ length: firstWeekday }).map((_, i) => (
+              <div key={`pad-${i}`} className="h-14 sm:h-16" />
+            ))}
+            {Array.from({ length: daysInMonth }).map((_, idx) => {
+              const day = idx + 1;
+              const iso = `${month}-${String(day).padStart(2, '0')}`;
+              const info = byDate.get(iso);
+              const isSelected = selectedDay === iso;
+              return (
+                <button
+                  key={iso}
+                  type="button"
+                  onClick={() => setSelectedDay(isSelected ? null : iso)}
+                  className={cn(
+                    'h-14 sm:h-16 rounded-xl border p-1 text-left flex flex-col justify-between transition-colors cursor-pointer',
+                    isSelected
+                      ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/30'
+                      : 'border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                  )}
+                >
+                  <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                    {formatDigits(day, numeralStyle)}
+                  </span>
+                  {info && (
+                    <div className="text-[9px] leading-tight truncate">
+                      {Number(info.income) > 0 && (
+                        <div className="text-emerald-600 dark:text-emerald-400 font-semibold truncate">
+                          +{formatDigits(Math.round(Number(info.income)), numeralStyle)}
+                        </div>
+                      )}
+                      {Number(info.expense) > 0 && (
+                        <div className="text-rose-600 dark:text-rose-400 font-semibold truncate">
+                          -{formatDigits(Math.round(Number(info.expense)), numeralStyle)}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          {selectedDay && (
+            <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-3 text-sm flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-slate-800 dark:text-slate-100">
+                {formatDateDisplay(selectedDay, locale)}
+              </span>
+              {selectedData ? (
+                <div className="flex flex-wrap items-center gap-4 text-xs font-semibold">
+                  <span className="text-emerald-600">
+                    আয়: <MoneyText amount={selectedData.income} symbol={currencySymbol} />
+                  </span>
+                  <span className="text-rose-600">
+                    ব্যয়: <MoneyText amount={selectedData.expense} symbol={currencySymbol} />
+                  </span>
+                  <span className="text-slate-700 dark:text-slate-200">
+                    নিট: <MoneyText amount={selectedData.net} symbol={currencySymbol} signed />
+                  </span>
+                </div>
+              ) : (
+                <span className="text-xs text-slate-500">কোনো লেনদেন নেই</span>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 5. Quick Entry Modal (কুইক এন্ট্রি)
+// ---------------------------------------------------------------------------
+export function QuickEntryModal({
+  open,
+  onClose,
+  accountId,
+  categories,
+  wallets,
+  baseCurrency,
+}: {
+  open: boolean;
+  onClose: () => void;
+  accountId: number;
+  categories: Category[];
+  wallets: Wallet[];
+  baseCurrency: string;
+}) {
+  const pushToast = useUiStore((s) => s.pushToast);
+  const numeralStyle = useUiStore((s) => s.numeralStyle);
+  const queryClient = useQueryClient();
+
+  const [txType, setTxType] = useState<'expense' | 'income'>('expense');
+  const [amount, setAmount] = useState('');
+  const [description, setDescription] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [walletId, setWalletId] = useState(wallets[0]?.id ? String(wallets[0].id) : '');
+  const [exchangeRate, setExchangeRate] = useState('');
+  const [savedCount, setSavedCount] = useState(0);
+
+  const selectedWallet = wallets.find((w) => String(w.id) === walletId);
+  const currency = (selectedWallet?.currency || baseCurrency || 'BDT').toUpperCase();
+  const needsFx = currency !== baseCurrency.toUpperCase();
+  const filteredCats = categories.filter((c) => c.type === txType || c.type === 'both');
+
+  const addMutation = useMutation({
+    mutationFn: () => {
+      const parsedAmount = evaluateAmount(amount);
+      if (parsedAmount === null || parsedAmount <= 0) {
+        throw new ApiError('সঠিক পরিমাণ বা হিসাব লিখুন (যেমন: 20+20)', 422);
+      }
+      return apiRequest(`/accounts/${accountId}/transactions`, {
+        method: 'POST',
+        idempotencyKey: makeIdempotencyKey(),
+        body: {
+          type: txType,
+          amount: parsedAmount,
+          currency,
+          exchange_rate: needsFx ? Number(exchangeRate) : 1,
+          category_id: categoryId ? Number(categoryId) : null,
+          wallet_id: walletId ? Number(walletId) : null,
+          description: description.trim() || null,
+          occurred_at: todayIsoDate(),
+        },
+      });
+    },
+    onSuccess: () => {
+      setSavedCount((n) => n + 1);
+      setAmount('');
+      setDescription('');
+      pushToast('success', 'কুইক এন্ট্রি যোগ হয়েছে');
+      queryClient.invalidateQueries({ queryKey: ['dashboard', accountId] });
+      queryClient.invalidateQueries({ queryKey: ['wallets', accountId] });
+      queryClient.invalidateQueries({ queryKey: ['transactions-analytics', accountId] });
+    },
+    onError: (err) => pushToast('error', err instanceof ApiError ? err.message : 'সংরক্ষণ করা যায়নি'),
+  });
+
