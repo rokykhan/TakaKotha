@@ -455,3 +455,159 @@ export function GraphModal({
   const numeralStyle = useUiStore((s) => s.numeralStyle);
   const [chartType, setChartType] = useState<'expense' | 'income'>('expense');
 
+  const analyticsQuery = useQuery({
+    queryKey: ['transactions-analytics', accountId, month],
+    enabled: open && Boolean(accountId),
+    queryFn: () =>
+      apiRequest<TransactionAnalytics>(
+        `/accounts/${accountId}/transactions/analytics?month=${month}`
+      ),
+  });
+
+  const data = analyticsQuery.data;
+  const rows = (data?.category_breakdown ?? []).filter((r) => r.type === chartType);
+  const total = rows.reduce((sum, r) => sum + Number(r.total), 0);
+
+  // Build SVG donut segments
+  const radius = 56;
+  const circumference = 2 * Math.PI * radius;
+  let offset = 0;
+  const slices = rows.map((r) => {
+    const value = Number(r.total);
+    const frac = total > 0 ? value / total : 0;
+    const dash = frac * circumference;
+    const slice = { ...r, pct: frac * 100, dash, offset };
+    offset += dash;
+    return slice;
+  });
+
+  const daily = data?.daily_totals ?? [];
+  const maxDaily = Math.max(1, ...daily.map((d) => Math.max(Number(d.income), Number(d.expense))));
+
+  return (
+    <Modal open={open} onClose={onClose} title={`গ্রাফ — ${formatMonthLabel(month, locale)}`} maxWidthClass="max-w-2xl">
+      {analyticsQuery.isLoading ? (
+        <p className="py-8 text-center text-sm text-slate-500">লোড হচ্ছে...</p>
+      ) : (
+        <div className="space-y-5">
+          <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
+            <button
+              type="button"
+              onClick={() => setChartType('expense')}
+              className={cn(
+                'rounded-lg py-1.5 text-sm font-semibold cursor-pointer',
+                chartType === 'expense' ? 'bg-rose-600 text-white' : 'text-slate-600 dark:text-slate-300'
+              )}
+            >
+              ব্যয় বিভাজন
+            </button>
+            <button
+              type="button"
+              onClick={() => setChartType('income')}
+              className={cn(
+                'rounded-lg py-1.5 text-sm font-semibold cursor-pointer',
+                chartType === 'income' ? 'bg-emerald-600 text-white' : 'text-slate-600 dark:text-slate-300'
+              )}
+            >
+              আয় বিভাজন
+            </button>
+          </div>
+
+          {rows.length === 0 ? (
+            <p className="py-6 text-center text-sm text-slate-500">এই মাসে কোনো তথ্য নেই।</p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-center">
+              <div className="flex justify-center">
+                <svg viewBox="0 0 160 160" className="h-44 w-44">
+                  <circle cx="80" cy="80" r={radius} fill="none" stroke="currentColor" strokeWidth="22" className="text-slate-100 dark:text-slate-800" />
+                  {slices.map((s) => (
+                    <circle
+                      key={`${s.type}-${s.category_id}`}
+                      cx="80"
+                      cy="80"
+                      r={radius}
+                      fill="none"
+                      stroke={s.color}
+                      strokeWidth="22"
+                      strokeDasharray={`${s.dash} ${circumference}`}
+                      strokeDashoffset={-s.offset}
+                      transform="rotate(-90 80 80)"
+                    />
+                  ))}
+                  <text x="80" y="76" textAnchor="middle" className="fill-slate-400 text-[10px]">
+                    {chartType === 'income' ? 'মোট আয়' : 'মোট ব্যয়'}
+                  </text>
+                  <text x="80" y="94" textAnchor="middle" className="fill-slate-900 dark:fill-white text-[13px] font-bold">
+                    {currencySymbol}{formatDigits(Math.round(total), numeralStyle)}
+                  </text>
+                </svg>
+              </div>
+              <div className="space-y-2.5">
+                {slices.map((s) => (
+                  <div key={`${s.type}-${s.category_id}`} className="space-y-1 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-100">
+                        <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.color }} />
+                        {s.category_name}
+                      </span>
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">
+                        <MoneyText amount={s.total} symbol={currencySymbol} /> ({formatDigits(Math.round(s.pct), numeralStyle)}%)
+                      </span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                      <div className="h-full rounded-full" style={{ width: `${Math.max(2, s.pct)}%`, backgroundColor: s.color }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {daily.length > 0 && (
+            <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
+              <p className="text-xs font-semibold text-slate-500 mb-3">দৈনিক আয় ও ব্যয়</p>
+              <div className="flex items-end gap-1.5 h-28 overflow-x-auto pb-1">
+                {daily.map((d) => {
+                  const incH = Math.round((Number(d.income) / maxDaily) * 100);
+                  const expH = Math.round((Number(d.expense) / maxDaily) * 100);
+                  return (
+                    <div key={d.date} className="flex flex-col items-center gap-1 min-w-[20px]" title={`${d.date}: +${d.income} / -${d.expense}`}>
+                      <div className="flex items-end gap-0.5 h-20">
+                        {incH > 0 && <div className="w-2 rounded-t bg-emerald-500" style={{ height: `${Math.max(4, incH)}%` }} />}
+                        {expH > 0 && <div className="w-2 rounded-t bg-rose-500" style={{ height: `${Math.max(4, expH)}%` }} />}
+                      </div>
+                      <span className="text-[10px] text-slate-400">
+                        {formatDigits(Number(d.date.slice(8, 10)), numeralStyle)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 4. At a Glance Calendar Modal (এক নজরে)
+// ---------------------------------------------------------------------------
+export function CalendarGlanceModal({
+  open,
+  onClose,
+  accountId,
+  month,
+  currencySymbol,
+}: {
+  open: boolean;
+  onClose: () => void;
+  accountId: number;
+  month: string;
+  currencySymbol: string;
+}) {
+  const locale = useUiStore((s) => s.locale);
+  const numeralStyle = useUiStore((s) => s.numeralStyle);
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+
