@@ -279,3 +279,111 @@ export function DuesPage() {
             ))}
           </div>
 
+          {dues.length === 0 ? (
+            <EmptyState
+              title="কোনো পাওনা বা দেনা রেকর্ড নেই"
+              description="নতুন পাবো বা দিবো হিসাব যোগ করে ট্র্যাকিং শুরু করুন।"
+              action={
+                <Button onClick={() => setCreateOpen(true)}>
+                  <Plus className="h-4 w-4" /> নতুন রেকর্ড যোগ করুন
+                </Button>
+              }
+            />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {dues.map((due) => (
+                <Card key={due.id} className="p-5 flex flex-col gap-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-semibold text-slate-900 dark:text-slate-100">
+                          {due.person?.name}
+                        </h3>
+                        <Badge tone={due.direction === 'receivable' ? 'emerald' : 'rose'}>
+                          {due.direction === 'receivable' ? 'পাবো' : 'দিবো'}
+                        </Badge>
+                        {due.status === 'settled' && <Badge tone="slate">পরিশোধিত</Badge>}
+                        {due.status === 'partial' && <Badge tone="amber">আংশিক</Badge>}
+                      </div>
+                      {due.person?.phone && (
+                        <p className="text-xs text-slate-500 mt-0.5">{due.person.phone}</p>
+                      )}
+                    </div>
+                    <div className="text-right">
+                      <p
+                        className={cn(
+                          'text-lg font-bold',
+                          due.direction === 'receivable'
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-rose-600 dark:text-rose-400'
+                        )}
+                      >
+                        <MoneyText amount={due.remaining_amount} symbol={currencySymbol} />
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        মোট: <MoneyText amount={due.amount} symbol={currencySymbol} />
+                      </p>
+                    </div>
+                  </div>
+                  {due.note && <p className="text-sm text-slate-600 dark:text-slate-300">{due.note}</p>}
+                  <div className="flex items-center justify-between text-xs text-slate-500 pt-1 border-t border-slate-100 dark:border-slate-800">
+                    <span>
+                      তারিখ: {formatDateDisplay(due.occurred_at, locale)}
+                      {due.due_date ? ` • শেষ সময়: ${formatDateDisplay(due.due_date, locale)}` : ''}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {due.status !== 'settled' && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setSettleTarget(due);
+                            setSettleAmount(String(Number(due.remaining_amount)));
+                            setSettleWalletId(wallets[0]?.id ? String(wallets[0].id) : '');
+                          }}
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          পরিশোধ
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => smsMutation.mutate(due)}
+                          disabled={!due.person?.phone || smsMutation.isPending}
+                          title={!due.person?.phone ? 'মোবাইল নম্বর নেই' : 'তাগাদা SMS পাঠান'}
+                        >
+                          <MessageSquare className="h-3.5 w-3.5" />
+                          তাগাদা SMS পাঠান
+                        </Button>
+                      </>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void openShareModal(due)}
+                    >
+                      <Share2 className="h-3.5 w-3.5" />
+                      শেয়ার / PDF
+                    </Button>
+                    {accountId && due.person && activeAccount?.role !== 'viewer' && (
+                      <ShareDueButton accountId={accountId} personId={due.person.id} personName={due.person.name} />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(due)}
+                      className="ml-auto rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/30"
+                      aria-label="Delete due"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+          <Pagination meta={duesQuery.data?.meta} onPageChange={setPage} />
+        </div>
+      )}
+
