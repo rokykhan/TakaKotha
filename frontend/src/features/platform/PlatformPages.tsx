@@ -303,3 +303,151 @@ export function FamilyPage() {
         </Card>
       )}
 
+      <Modal open={inviteOpen} onClose={() => setInviteOpen(false)} title="সদস্য আমন্ত্রণ করুন" maxWidthClass="max-w-md">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            inviteMutation.mutate();
+          }}
+          className="space-y-4"
+        >
+          <Field label="ইমেইল ঠিকানা">
+            <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          </Field>
+          <Field label="ভূমিকা (Role)">
+            <Select value={role} onChange={(e) => setRole(e.target.value as 'admin' | 'editor' | 'viewer')}>
+              <option value="viewer">Viewer (শুধু দেখবে)</option>
+              <option value="editor">Editor (যোগ ও সম্পাদনা)</option>
+              <option value="admin">Admin (পূর্ণ নিয়ন্ত্রণ)</option>
+            </Select>
+          </Field>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setInviteOpen(false)}>বাতিল</Button>
+            <Button type="submit" loading={inviteMutation.isPending}>পাঠান</Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
+
+const PREMIUM_FEATURES: { label: string; free: boolean; premium: boolean }[] = [
+  { label: 'আয় ব্যয় ট্র্যাকার', free: true, premium: true },
+  { label: 'মাসিক রিপোর্ট', free: true, premium: true },
+  { label: 'আয় ব্যয় ফিল্টার', free: true, premium: true },
+  { label: 'পার্সেন্টেজ বার', free: true, premium: true },
+  { label: 'প্রোফাইল', free: true, premium: true },
+  { label: 'Qora দিয়ে লাইভ সাপোর্ট', free: true, premium: true },
+  { label: 'স্টার জমিয়ে প্রিমিয়াম', free: true, premium: true },
+  { label: 'কম্পিউটার থেকে ব্যবহার', free: true, premium: true },
+  { label: 'মাল্টি একাউন্ট', free: false, premium: true },
+  { label: 'কুইক এন্ট্রি', free: false, premium: true },
+  { label: 'রিপিট', free: false, premium: true },
+  { label: 'পাবো দিবো (প্রিমিয়ামে আনলিমিটেড)', free: false, premium: true },
+  { label: 'পাবো দিবোর হিসাব পাঠানো', free: false, premium: true },
+  { label: 'আয় ব্যয় গ্রাফ', free: false, premium: true },
+  { label: 'সঞ্চয় ট্র্যাকার', free: false, premium: true },
+  { label: 'বাজেট ম্যানেজমেন্ট', free: false, premium: true },
+  { label: 'রিপোর্ট কাস্টমাইজেশন', free: false, premium: true },
+  { label: 'বাৎসরিক রিপোর্ট', free: false, premium: true },
+  { label: 'ওয়ালেট', free: false, premium: true },
+  { label: 'মাল্টি কারেন্সি এন্ট্রি', free: false, premium: true },
+  { label: 'নোট', free: false, premium: true },
+  { label: 'রসিদের ছবি', free: false, premium: true },
+  { label: 'ক্যাটাগরির আইকন ও ইমোজি', free: false, premium: true },
+  { label: 'সাব ক্যাটাগরি', free: false, premium: true },
+  { label: 'টাস্ক ম্যানেজমেন্ট', free: false, premium: true },
+  { label: 'সিকিউরিটি পিন', free: false, premium: true },
+  { label: 'হোম উইজেট', free: false, premium: true },
+  { label: 'ডার্ক মোড', free: false, premium: true },
+  { label: 'বিজ্ঞাপন মুক্ত', free: false, premium: true },
+  { label: 'আনলিমিটেড ট্রানজেকশন', free: false, premium: true },
+];
+
+const GATEWAY_LABELS: Record<string, string> = {
+  bkash: 'বিকাশ (bKash)',
+  nagad: 'নগদ (Nagad)',
+  card: 'কার্ড (Card)',
+  bank: 'ব্যাংক (Bank)',
+};
+
+export function PremiumPage() {
+  const pushToast = useUiStore((s) => s.pushToast);
+  const numeralStyle = useUiStore((s) => s.numeralStyle);
+  const queryClient = useQueryClient();
+  const [expanded, setExpanded] = useState(false);
+  const [selectedSlug, setSelectedSlug] = useState('yearly');
+  const [gateway, setGateway] = useState<'bkash' | 'nagad' | 'card' | 'bank'>('bkash');
+  const [tick, setTick] = useState(0);
+
+  const overviewQuery = useQuery({
+    queryKey: ['billing-overview'],
+    queryFn: () =>
+      apiRequest<{
+        billing_enabled: boolean;
+        gateways: string[];
+        catalog: {
+          slug: string;
+          name: string;
+          name_bn: string;
+          price: number;
+          monthly_text_bn: string;
+          badge_bn: string | null;
+          duration_months: number | null;
+        }[];
+        subscription: {
+          plan_slug: string;
+          plan_expires_at: string | null;
+          trial_started: boolean;
+          trial_ends_at: string | null;
+          is_trial_active: boolean;
+          remaining_seconds: number;
+        };
+      }>('/billing/overview'),
+  });
+
+  const startTrialMutation = useMutation({
+    mutationFn: () => apiRequest<{ message: string }>('/billing/trial/start', { method: 'POST' }),
+    onSuccess: (res) => {
+      pushToast('success', res.message || '৭ দিনের ফ্রি ট্রায়াল শুরু হয়েছে');
+      queryClient.invalidateQueries({ queryKey: ['billing-overview'] });
+    },
+    onError: (err) => pushToast('error', err instanceof ApiError ? err.message : 'ট্রায়াল শুরু করা যায়নি'),
+  });
+
+  const checkoutMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<{ message: string; data?: { transaction_ref: string } }>('/billing/checkout', {
+        method: 'POST',
+        body: { plan_slug: selectedSlug, gateway },
+      }),
+    onSuccess: (res) => {
+      pushToast('success', res.data?.transaction_ref ? `${res.message} (${res.data.transaction_ref})` : res.message);
+      queryClient.invalidateQueries({ queryKey: ['billing-overview'] });
+    },
+    onError: (err) => pushToast('error', err instanceof ApiError ? err.message : 'পেমেন্ট শুরু করা যায়নি'),
+  });
+
+  const sub = overviewQuery.data?.subscription;
+  const trialEndsMs = sub?.trial_ends_at ? new Date(sub.trial_ends_at).getTime() : 0;
+
+  React.useEffect(() => {
+    if (!sub?.is_trial_active) return;
+    const id = window.setInterval(() => setTick((t) => t + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [sub?.is_trial_active]);
+
+  // Live countdown breakdown (recomputes each tick)
+  const diffSec = sub?.is_trial_active && trialEndsMs > 0
+    ? Math.max(0, Math.floor((trialEndsMs - Date.now()) / 1000))
+    : 0;
+  void tick;
+  const daysLeft = Math.floor(diffSec / 86400);
+  const hoursLeft = Math.floor((diffSec % 86400) / 3600);
+  const minsLeft = Math.floor((diffSec % 3600) / 60);
+  const secsLeft = diffSec % 60;
+
+  const billingEnabled = Boolean(overviewQuery.data?.billing_enabled);
+  const catalog = overviewQuery.data?.catalog ?? [];
+  const visibleFeatures = expanded ? PREMIUM_FEATURES : PREMIUM_FEATURES.slice(0, 12);
+
