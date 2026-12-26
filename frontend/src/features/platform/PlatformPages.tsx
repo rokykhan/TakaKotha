@@ -141,3 +141,165 @@ export function FamilyPage() {
         }
       />
 
+      {urlInviteToken && (
+        <Card className="p-5 space-y-3 border-brand-300 dark:border-brand-700 bg-brand-50/40 dark:bg-brand-900/10">
+          <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+            ইমেইল লিংক থেকে একটি আমন্ত্রণ পাওয়া গেছে। গ্রহণ বা প্রত্যাখ্যান করবেন?
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              onClick={() => {
+                respondMutation.mutate({ token: urlInviteToken, action: 'accept' });
+                setSearchParams({});
+              }}
+              loading={respondMutation.isPending}
+            >
+              গ্রহণ করুন
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                respondMutation.mutate({ token: urlInviteToken, action: 'decline' });
+                setSearchParams({});
+              }}
+              loading={respondMutation.isPending}
+            >
+              প্রত্যাখ্যান
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      {incoming.length > 0 && (
+        <Card className="p-5 space-y-3 border-brand-200 dark:border-brand-800">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            আপনার জন্য অপেক্ষমাণ আমন্ত্রণসমূহ
+          </h3>
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {incoming.map((inv) => (
+              <div key={inv.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                <div>
+                  <p className="font-semibold text-slate-900 dark:text-slate-100">
+                    {inv.account?.name || 'অ্যাকাউন্ট'}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    আমন্ত্রণকারী: {inv.invited_by?.name || inv.invited_by?.email || '—'} • ভূমিকা: {inv.role}
+                  </p>
+                </div>
+                {inv.token ? (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      onClick={() => respondMutation.mutate({ token: inv.token!, action: 'accept' })}
+                      loading={respondMutation.isPending}
+                    >
+                      গ্রহণ করুন
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => respondMutation.mutate({ token: inv.token!, action: 'decline' })}
+                      loading={respondMutation.isPending}
+                    >
+                      প্রত্যাখ্যান
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-xs text-amber-600 dark:text-amber-400">
+                    ইমেইলে পাঠানো লিংকে ক্লিক করে গ্রহণ করুন
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {membersQuery.isLoading ? (
+        <PageSkeleton cards={1} />
+      ) : members.length <= 1 ? (
+        <EmptyState
+          icon={<UsersRound className="h-7 w-7" />}
+          title="কোনো সক্রিয় ফ্যামিলি সদস্য নেই"
+          description="একসাথে হিসাব রাখতে পরিবারের সদস্য বা হিসাবরক্ষককে আমন্ত্রণ জানান।"
+          action={canManage ? <Button onClick={() => setInviteOpen(true)}>আমন্ত্রণ পাঠান</Button> : undefined}
+        />
+      ) : (
+        <Card className="divide-y divide-slate-100 dark:divide-slate-800">
+          {members.map((m) => {
+            const isTargetOwner = m.role === 'owner';
+            const isSelf = m.user_id === user?.id;
+            const canEditRole = canManage && !isTargetOwner && (isOwner || m.role !== 'admin');
+            const canRemove = (!isTargetOwner && isSelf) || canEditRole;
+
+            return (
+              <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm">
+                <div>
+                  <p className="font-semibold text-slate-900 dark:text-slate-100">{m.name}</p>
+                  <p className="text-xs text-slate-500">{m.email}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {canEditRole ? (
+                    <Select
+                      value={m.role}
+                      onChange={(e) =>
+                        updateRoleMutation.mutate({
+                          memberId: m.user_id,
+                          nextRole: e.target.value as 'admin' | 'editor' | 'viewer',
+                        })
+                      }
+                      className="w-32 py-1 text-xs"
+                    >
+                      <option value="viewer">Viewer</option>
+                      <option value="editor">Editor</option>
+                      {isOwner && <option value="admin">Admin</option>}
+                    </Select>
+                  ) : (
+                    <Badge tone="brand" className="capitalize">{m.role}</Badge>
+                  )}
+                  {canRemove && (
+                    <button
+                      type="button"
+                      onClick={() => removeMemberMutation.mutate(m.user_id)}
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/30 cursor-pointer"
+                      title={isSelf ? 'Leave account' : 'Remove member'}
+                      aria-label={isSelf ? 'Leave account' : 'Remove member'}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </Card>
+      )}
+
+      {canManage && outgoing.length > 0 && (
+        <Card className="p-5 space-y-3">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            পাঠানো অপেক্ষমাণ আমন্ত্রণসমূহ
+          </h3>
+          <div className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+            {outgoing.map((inv) => (
+              <div key={inv.id} className="flex items-center justify-between gap-2 py-2.5">
+                <div>
+                  <p className="font-medium text-slate-900 dark:text-slate-100">{inv.email}</p>
+                  <p className="text-xs text-slate-500 capitalize">{inv.role}</p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  onClick={() => revokeMutation.mutate(inv.id)}
+                  loading={revokeMutation.isPending}
+                >
+                  বাতিল
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
