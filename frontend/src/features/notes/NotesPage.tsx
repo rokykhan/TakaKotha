@@ -120,3 +120,85 @@ export function NotesPage() {
         }
       />
 
+      {notesQuery.isLoading ? (
+        <PageSkeleton cards={2} />
+      ) : notesQuery.isError ? (
+        <ErrorState onRetry={() => void notesQuery.refetch()} />
+      ) : notes.length === 0 ? (
+        <EmptyState
+          icon={<StickyNote className="h-7 w-7" />}
+          title="এখনো কোনো নোট নেই"
+          description="আপনার প্রয়োজনীয় যেকোনো তথ্য নোট করে রাখুন।"
+          action={
+            <Button onClick={() => setOpen(true)}>
+              <Plus className="h-4 w-4" /> নতুন নোট যোগ করুন
+            </Button>
+          }
+        />
+      ) : (
+        <div className={cn(view === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4' : 'space-y-3')}>
+          {notes.map((n) => (
+            <Card key={n.id} className="p-5 flex flex-col gap-2">
+              <div className="flex items-start justify-between gap-2">
+                <h3 className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                  {n.is_pinned && <Pin className="h-3.5 w-3.5 text-amber-500 fill-amber-400" />}
+                  {n.title}
+                </h3>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openEdit(n)}
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteMutation.mutate(n.id)}
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+              {n.body && (
+                <p className="text-sm text-slate-600 dark:text-slate-300 whitespace-pre-line line-clamp-4">
+                  {n.body}
+                </p>
+              )}
+              <p className="mt-auto pt-2 text-xs text-slate-400">
+                আপডেট: {formatDateDisplay(n.updated_at, locale)}
+              </p>
+            </Card>
+          ))}
+        </div>
+      )}
+      <Pagination meta={notesQuery.data?.meta} onPageChange={setPage} />
+
+      <Modal open={open} onClose={() => setOpen(false)} title={editing ? 'নোট সম্পাদনা' : 'নতুন নোট'}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveMutation.mutate();
+          }}
+          className="space-y-4"
+        >
+          <Field label="শিরোনাম">
+            <Input required value={title} onChange={(e) => setTitle(e.target.value)} />
+          </Field>
+          <Field label="বিস্তারিত">
+            <Textarea rows={5} value={body} onChange={(e) => setBody(e.target.value)} />
+          </Field>
+          <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
+            <input type="checkbox" checked={isPinned} onChange={(e) => setIsPinned(e.target.checked)} className="rounded" />
+            উপরে পিন করে রাখুন
+          </label>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setOpen(false)}>বাতিল</Button>
+            <Button type="submit" loading={saveMutation.isPending}>সেইভ</Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
