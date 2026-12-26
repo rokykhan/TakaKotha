@@ -611,3 +611,164 @@ export function PremiumPage() {
                 ))}
               </div>
 
+              <Button
+                className="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold"
+                loading={checkoutMutation.isPending}
+                onClick={() => checkoutMutation.mutate()}
+              >
+                <Crown className="h-4 w-4" />
+                প্রিমিয়াম কিনুন
+              </Button>
+              <p className="text-[11px] text-slate-500 text-center leading-relaxed">
+                {billingEnabled
+                  ? 'পেমেন্ট মেথড: বিকাশ, নগদ, কার্ড ও ব্যাংক।'
+                  : 'অনলাইন পেমেন্ট গেটওয়ে (bKash/Nagad/Card/Bank) বর্তমানে বন্ধ আছে — চালু করতে সার্ভারে BILLING_ENABLED=true সেট করুন।'}
+              </p>
+            </Card>
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function NotificationsPage() {
+  const locale = useUiStore((s) => s.locale);
+  const queryClient = useQueryClient();
+  const [page, setPage] = useState(1);
+
+  const query = useQuery({
+    queryKey: ['notifications', page],
+    queryFn: () =>
+      apiRequest<{ data: NotificationItem[]; unread_count: number; meta?: PaginationMeta }>(
+        `/notifications?page=${page}`
+      ),
+  });
+
+  const readAllMutation = useMutation({
+    mutationFn: () => apiRequest('/notifications/read-all', { method: 'POST' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications-unread'] });
+    },
+  });
+
+  const items = query.data?.data ?? [];
+
+  return (
+    <div className="max-w-3xl">
+      <PageHeader
+        title="নোটিফিকেশন"
+        actions={
+          items.length > 0 ? (
+            <Button variant="secondary" size="sm" onClick={() => readAllMutation.mutate()}>
+              সব পড়া হয়েছে চিহ্নিত করুন
+            </Button>
+          ) : undefined
+        }
+      />
+      {query.isLoading ? (
+        <PageSkeleton cards={1} />
+      ) : items.length === 0 ? (
+        <EmptyState icon={<Bell className="h-7 w-7" />} title="কোনো নোটিফিকেশন নেই" />
+      ) : (
+        <>
+          <Card className="divide-y divide-slate-100 dark:divide-slate-800">
+            {items.map((n) => (
+              <div key={n.id} className={`p-4 ${!n.read_at ? 'bg-brand-50/40 dark:bg-brand-900/10' : ''}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-semibold text-sm text-slate-900 dark:text-slate-100">{n.title}</p>
+                  <span className="text-xs text-slate-400">{formatDateDisplay(n.created_at, locale)}</span>
+                </div>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{n.body}</p>
+              </div>
+            ))}
+          </Card>
+          <Pagination meta={query.data?.meta} onPageChange={setPage} />
+        </>
+      )}
+    </div>
+  );
+}
+
+export function StarsPage() {
+  const locale = useUiStore((s) => s.locale);
+  const numeralStyle = useUiStore((s) => s.numeralStyle);
+  const [page, setPage] = useState(1);
+  const query = useQuery({
+    queryKey: ['stars', page],
+    queryFn: () =>
+      apiRequest<{ balance: number; data: StarEntry[]; meta?: PaginationMeta }>(
+        `/stars?page=${page}`
+      ),
+  });
+
+  const entries = query.data?.data ?? [];
+
+  return (
+    <div className="max-w-3xl">
+      <PageHeader title="স্টার ব্যালেন্স" subtitle="SMS তাগাদা, রিওয়ার্ড ও রেফারেল ক্রেডিটের হিসাব" />
+      <Card className="p-6 mb-6 bg-gradient-to-br from-amber-500 to-orange-500 text-white border-transparent">
+        <div className="flex items-center gap-2 text-amber-100 text-sm">
+          <Star className="h-4 w-4 fill-white text-white" />
+          বর্তমান স্টার ব্যালেন্স
+        </div>
+        <p className="mt-2 text-4xl font-bold">{formatDigits(query.data?.balance ?? 0, numeralStyle)}</p>
+      </Card>
+      {entries.length === 0 ? (
+        <EmptyState icon={<Star className="h-7 w-7" />} title="এখনো কোনো স্টার লেনদেন নেই" />
+      ) : (
+        <>
+          <Card className="divide-y divide-slate-100 dark:divide-slate-800">
+            {entries.map((e) => (
+              <div key={e.id} className="flex items-center justify-between px-5 py-3.5 text-sm">
+                <div>
+                  <p className="font-medium text-slate-900 dark:text-slate-100">{e.reason}</p>
+                  <p className="text-xs text-slate-400">{formatDateDisplay(e.created_at, locale)}</p>
+                </div>
+                <span className={`font-bold ${e.delta >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                  {e.delta >= 0 ? '+' : ''}{formatDigits(e.delta, numeralStyle)}
+                </span>
+              </div>
+            ))}
+          </Card>
+          <Pagination meta={query.data?.meta} onPageChange={setPage} />
+        </>
+      )}
+    </div>
+  );
+}
+
+export function ActivityPage() {
+  const locale = useUiStore((s) => s.locale);
+  const [page, setPage] = useState(1);
+  const query = useQuery({
+    queryKey: ['activity', page],
+    queryFn: () =>
+      apiRequest<{ data: ActivityLogItem[]; meta?: PaginationMeta }>(`/activity?page=${page}`),
+  });
+  const logs = query.data?.data ?? [];
+
+  return (
+    <div className="max-w-3xl">
+      <PageHeader title="অ্যাক্টিভিটি লগ" backTo="/settings" />
+      {query.isLoading ? (
+        <PageSkeleton cards={1} />
+      ) : logs.length === 0 ? (
+        <EmptyState icon={<Activity className="h-7 w-7" />} title="কোনো অ্যাক্টিভিটি রেকর্ড নেই" />
+      ) : (
+        <>
+          <Card className="divide-y divide-slate-100 dark:divide-slate-800">
+            {logs.map((l) => (
+              <div key={l.id} className="flex items-center justify-between px-5 py-3.5 text-sm">
+                <span className="font-medium text-slate-800 dark:text-slate-200">{l.action}</span>
+                <span className="text-xs text-slate-400">{formatDateDisplay(l.created_at, locale)}</span>
+              </div>
+            ))}
+          </Card>
+          <Pagination meta={query.data?.meta} onPageChange={setPage} />
+        </>
+      )}
+    </div>
+  );
+}
