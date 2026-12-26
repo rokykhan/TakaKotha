@@ -451,3 +451,163 @@ export function PremiumPage() {
   const catalog = overviewQuery.data?.catalog ?? [];
   const visibleFeatures = expanded ? PREMIUM_FEATURES : PREMIUM_FEATURES.slice(0, 12);
 
+  return (
+    <div>
+      {overviewQuery.isLoading ? (
+        <PageSkeleton cards={2} />
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] xl:grid-cols-[1fr_360px] gap-6 items-start">
+          {/* Left: Feature Comparison Matrix */}
+          <Card className="overflow-hidden">
+            <div className="grid grid-cols-[1fr_64px_76px] items-center px-5 py-3.5 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 text-xs font-bold">
+              <span className="text-slate-700 dark:text-slate-200">ফিচার সমূহ</span>
+              <span className="text-center text-emerald-600">ফ্রি</span>
+              <span className="text-center text-orange-500">প্রিমিয়াম</span>
+            </div>
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {visibleFeatures.map((f) => (
+                <div key={f.label} className="grid grid-cols-[1fr_64px_76px] items-center px-5 py-3 text-sm">
+                  <span className="font-medium text-slate-800 dark:text-slate-100">{f.label}</span>
+                  <div className="flex justify-center">
+                    {f.free ? (
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white">
+                        <Check className="h-3 w-3 stroke-[3]" />
+                      </span>
+                    ) : (
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full border border-slate-300 dark:border-slate-600 text-slate-400 text-[10px]">
+                        ×
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex justify-center">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-orange-500 text-white">
+                      <Check className="h-3 w-3 stroke-[3]" />
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="p-3 text-center border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setExpanded((v) => !v)}
+                className="inline-flex items-center gap-1 rounded-full bg-blue-50 dark:bg-blue-900/30 px-4 py-1.5 text-xs font-semibold text-blue-600 dark:text-blue-300 hover:bg-blue-100 cursor-pointer"
+              >
+                {expanded ? 'কম দেখুন ▲' : 'আরও দেখুন ▼'}
+              </button>
+            </div>
+          </Card>
+
+          {/* Right: Trial Countdown Card + Plans Card */}
+          <aside className="space-y-4 lg:sticky lg:top-[96px]">
+            {/* Vibrant Orange Trial Card */}
+            <div className="rounded-3xl bg-gradient-to-br from-amber-500 via-orange-500 to-orange-600 text-white p-6 text-center shadow-lg shadow-orange-500/25 space-y-4">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-white/20">
+                <Crown className="h-6 w-6 text-white" />
+              </div>
+              {sub?.is_trial_active ? (
+                <>
+                  <div>
+                    <h3 className="text-lg font-bold">আপনি ফ্রি ট্রায়াল নিয়েছেন</h3>
+                    <p className="text-xs text-orange-100 mt-0.5">
+                      {formatDigits(daysLeft, numeralStyle)} দিন বাকি
+                    </p>
+                  </div>
+                  <div className="rounded-2xl bg-white text-slate-900 p-3.5 shadow-inner">
+                    <p className="text-[11px] font-medium text-orange-500 mb-2">মেয়াদ শেষ হতে বাকি</p>
+                    <div className="grid grid-cols-4 gap-2">
+                      {[
+                        { val: daysLeft, label: 'দিন' },
+                        { val: hoursLeft, label: 'ঘণ্টা' },
+                        { val: minsLeft, label: 'মিনিট' },
+                        { val: secsLeft, label: 'সেকেন্ড' },
+                      ].map((u) => (
+                        <div key={u.label} className="rounded-xl bg-orange-50 py-2">
+                          <p className="text-lg font-bold text-orange-600 tabular-nums">
+                            {formatDigits(String(u.val).padStart(2, '0'), numeralStyle)}
+                          </p>
+                          <p className="text-[10px] text-orange-500">{u.label}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <h3 className="text-lg font-bold">
+                      {sub?.trial_started ? 'আপনার ট্রায়াল শেষ হয়েছে' : '৭ দিনের ফ্রি প্রিমিয়াম ট্রায়াল'}
+                    </h3>
+                    <p className="text-xs text-orange-100 mt-1">
+                      সব প্রিমিয়াম ফিচার বিনামূল্যে ব্যবহার করে দেখুন।
+                    </p>
+                  </div>
+                  {!sub?.trial_started && (
+                    <Button
+                      onClick={() => startTrialMutation.mutate()}
+                      loading={startTrialMutation.isPending}
+                      className="w-full bg-white text-orange-600 hover:bg-orange-50 font-bold"
+                    >
+                      ফ্রি ট্রায়াল শুরু করুন
+                    </Button>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Plans & Payment Gateways Card */}
+            <Card className="p-5 space-y-3.5">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">প্রিমিয়াম কিনুন</h3>
+                <p className="text-xs text-slate-500">সব প্রিমিয়াম ফিচার খুলে যাবে।</p>
+              </div>
+              <div className="space-y-2">
+                {catalog.map((plan) => {
+                  const selected = selectedSlug === plan.slug;
+                  return (
+                    <button
+                      key={plan.slug}
+                      type="button"
+                      onClick={() => setSelectedSlug(plan.slug)}
+                      className={`w-full rounded-2xl border p-3.5 flex items-center justify-between text-left transition-all cursor-pointer ${
+                        selected
+                          ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-900/20 ring-1 ring-blue-500'
+                          : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                      }`}
+                    >
+                      <div>
+                        <p className="font-bold text-sm text-slate-900 dark:text-slate-100">{plan.name_bn}</p>
+                        <p className="text-[11px] text-slate-500">{plan.monthly_text_bn}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold text-slate-900 dark:text-white">
+                          ৳{formatDigits(plan.price, numeralStyle)}
+                        </p>
+                        {plan.badge_bn && (
+                          <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400">
+                            {plan.badge_bn}
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5 pt-1">
+                {(['bkash', 'nagad', 'card', 'bank'] as const).map((gw) => (
+                  <button
+                    key={gw}
+                    type="button"
+                    onClick={() => setGateway(gw)}
+                    className={`rounded-xl border py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
+                      gateway === gw
+                        ? 'border-orange-500 bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300'
+                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {GATEWAY_LABELS[gw]}
+                  </button>
+                ))}
+              </div>
+
