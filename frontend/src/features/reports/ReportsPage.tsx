@@ -105,3 +105,93 @@ export function ReportsPage() {
           ))}
         </div>
 
+        <div className="flex flex-wrap gap-2">
+          {[
+            { id: 'daily', label: 'দৈনিক' },
+            { id: 'monthly', label: 'মাসিক' },
+            { id: 'yearly', label: 'বাৎসরিক' },
+            { id: 'custom', label: 'কাস্টম' },
+          ].map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setRangeType(opt.id as 'daily' | 'monthly' | 'yearly' | 'custom')}
+              className={cn(
+                'rounded-xl border px-4 py-2 text-sm font-medium cursor-pointer',
+                rangeType === opt.id
+                  ? 'border-brand-600 bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300'
+                  : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+              )}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
+        {rangeType === 'custom' && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md">
+            <Field label="শুরুর তারিখ">
+              <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+            </Field>
+            <Field label="শেষ তারিখ">
+              <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+            </Field>
+          </div>
+        )}
+
+        <div>
+          <Button onClick={() => pdfMutation.mutate()} loading={pdfMutation.isPending}>
+            <Download className="h-4 w-4" />
+            PDF ডাউনলোড করুন
+          </Button>
+        </div>
+      </Card>
+
+      {summaryQuery.isLoading ? (
+        <PageSkeleton cards={3} />
+      ) : (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Card className="p-5">
+              <p className="text-sm text-slate-500">মোট আয়</p>
+              <p className="mt-2 text-2xl font-bold text-emerald-600">
+                <MoneyText amount={summaryQuery.data?.total_income ?? 0} symbol={currencySymbol} />
+              </p>
+            </Card>
+            <Card className="p-5">
+              <p className="text-sm text-slate-500">মোট ব্যয়</p>
+              <p className="mt-2 text-2xl font-bold text-rose-600">
+                <MoneyText amount={summaryQuery.data?.total_expense ?? 0} symbol={currencySymbol} />
+              </p>
+            </Card>
+            <Card className="p-5">
+              <p className="text-sm text-slate-500">মোট ব্যালেন্স</p>
+              <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
+                <MoneyText amount={summaryQuery.data?.net_balance ?? 0} symbol={currencySymbol} />
+              </p>
+            </Card>
+          </div>
+
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">ক্যাটাগরি রিপোর্ট</h2>
+          {categories.length === 0 ? (
+            <EmptyState
+              icon={<FileText className="h-7 w-7" />}
+              title="নির্বাচিত সময়ে কোনো ক্যাটাগরি ডেটা নেই"
+            />
+          ) : (
+            <Card className="divide-y divide-slate-100 dark:divide-slate-800">
+              {categories.map((cat, idx) => (
+                <div key={idx} className="flex items-center justify-between px-5 py-3.5 text-sm">
+                  <span className="font-medium text-slate-800 dark:text-slate-200">{cat.category_name}</span>
+                  <span className={cat.type === 'income' ? 'font-semibold text-emerald-600' : 'font-semibold text-rose-600'}>
+                    <MoneyText amount={cat.total} symbol={currencySymbol} />
+                  </span>
+                </div>
+              ))}
+            </Card>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
