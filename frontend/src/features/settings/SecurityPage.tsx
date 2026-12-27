@@ -119,3 +119,114 @@ export function SecurityPage() {
           </div>
         </Card>
 
+        {/* Password */}
+        <Card className="p-5">
+          <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100 mb-4">
+            <KeyRound className="h-5 w-5 text-brand-600" />
+            পাসওয়ার্ড পরিবর্তন
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              passwordMutation.mutate();
+            }}
+            className="space-y-4 max-w-md"
+          >
+            <Field label="বর্তমান পাসওয়ার্ড">
+              <Input type="password" required value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
+            </Field>
+            <Field label="নতুন পাসওয়ার্ড">
+              <Input type="password" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+            </Field>
+            <Field label="নতুন পাসওয়ার্ড নিশ্চিত করুন">
+              <Input type="password" required minLength={8} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+            </Field>
+            <Button type="submit" loading={passwordMutation.isPending}>
+              পাসওয়ার্ড আপডেট করুন
+            </Button>
+          </form>
+        </Card>
+
+        {/* Optional 2-step verification */}
+        <Card className="p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100">
+              <Smartphone className="h-5 w-5 text-brand-600" />
+              ২-ধাপ যাচাইকরণ (2FA / TOTP)
+            </div>
+            <Badge tone={user?.two_factor_enabled ? 'emerald' : 'slate'}>
+              {user?.two_factor_enabled ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
+            </Badge>
+          </div>
+          <p className="text-sm text-slate-500">
+            Google Authenticator বা যেকোনো TOTP অ্যাপ দিয়ে অতিরিক্ত নিরাপত্তা স্তর যোগ করুন।
+          </p>
+          {user?.two_factor_enabled ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                disable2faMutation.mutate();
+              }}
+              className="space-y-3 max-w-sm"
+            >
+              <Field label="বর্তমান পাসওয়ার্ড নিশ্চিত করুন">
+                <Input
+                  type="password"
+                  required
+                  value={twoFactorPassword}
+                  onChange={(e) => setTwoFactorPassword(e.target.value)}
+                  placeholder="••••••••"
+                />
+              </Field>
+              <Button type="submit" variant="danger" size="sm" loading={disable2faMutation.isPending}>
+                2FA বন্ধ করুন
+              </Button>
+            </form>
+          ) : setupData ? (
+            <div className="space-y-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 p-4 text-sm">
+              <p className="font-medium">আপনার অথেনটিকেটর অ্যাপে এই সিক্রেট কী যোগ করুন:</p>
+              <code className="block rounded-lg bg-white dark:bg-slate-950 px-3 py-2 font-mono text-xs break-all">
+                {setupData.secret}
+              </code>
+              <p className="text-xs text-slate-500">রিকভারি কোডসমূহ (নিরাপদ স্থানে রাখুন):</p>
+              <div className="grid grid-cols-2 gap-1.5 font-mono text-xs">
+                {setupData.recovery_codes.map((c) => (
+                  <div key={c} className="rounded bg-white dark:bg-slate-950 px-2 py-1">{c}</div>
+                ))}
+              </div>
+              <div className="flex items-end gap-2 pt-2">
+                <Field label="৬ সংখ্যার কোড">
+                  <Input value={otpCode} onChange={(e) => setOtpCode(e.target.value)} placeholder="123456" maxLength={6} />
+                </Field>
+                <Button onClick={() => confirm2faMutation.mutate()} loading={confirm2faMutation.isPending}>
+                  নিশ্চিত করুন
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                enable2faMutation.mutate();
+              }}
+              className="space-y-3 max-w-sm"
+            >
+              <Field label="বর্তমান পাসওয়ার্ড নিশ্চিত করুন">
+                <Input
+                  type="password"
+                  required
+                  value={twoFactorPassword}
+                  onChange={(e) => setTwoFactorPassword(e.target.value)}
+                  placeholder="••••••••"
+                />
+              </Field>
+              <Button type="submit" loading={enable2faMutation.isPending}>
+                2FA চালু করুন
+              </Button>
+            </form>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
