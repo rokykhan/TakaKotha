@@ -1,0 +1,139 @@
+import React, { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Trash2 } from 'lucide-react';
+import { apiRequest, ApiError } from '@/lib/api';
+import { useAuth } from '@/features/auth/AuthContext';
+import { useUiStore } from '@/stores/uiStore';
+import { PageHeader } from '@/components/PageHeader';
+import { MoneyText } from '@/components/MoneyText';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { Button, Card, Field, Input } from '@/components/ui';
+import { currentYearMonth } from '@/lib/format';
+
+interface Samity {
+  id: number;
+  name: string;
+  monthly_amount: string;
+  turn_member_id: number | null;
+  collected: string;
+  expected: string;
+  members: { id: number; name: string; phone: string | null; paid: boolean }[];
+}
+
+type Call = { path: string; method: 'POST' | 'PUT' | 'DELETE'; body?: unknown };
+
+export function SamityPage() {
+  const { activeAccount, currencySymbol } = useAuth();
+  const accountId = activeAccount?.id;
+  const canEdit = activeAccount?.role !== 'viewer';
+  const pushToast = useUiStore((s) => s.pushToast);
+  const queryClient = useQueryClient();
+  const [month, setMonth] = useState(currentYearMonth());
+  const [name, setName] = useState('');
+  const [amount, setAmount] = useState('');
+  const [memberNames, setMemberNames] = useState<Record<number, string>>({});
+  const [removing, setRemoving] = useState<{ path: string; label: string } | null>(null);
+  const base = `/accounts/${accountId}/samities`;
+
+  const list = useQuery({
+    queryKey: ['samities', accountId, month],
+    enabled: Boolean(accountId),
+    queryFn: () => apiRequest<{ data: Samity[] }>(`${base}?month=${month}`),
+  });
+  const act = useMutation({
+    mutationFn: ({ path, method, body }: Call) => apiRequest(path, { method, body }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['samities', accountId] }),
+    onError: (e) => pushToast('error', e instanceof ApiError ? e.message : 'করা যায়নি'),
+  });
+
+  return (
+    <div className="space-y-5">
+      <PageHeader title="সমিতি / কমিটি" subtitle="কে চাঁদা দিল আর কার পালা। এটি ওয়ালেটের ব্যালেন্স বদলায় না।" />
+      <Field label="মাস">
+        <Input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+      </Field>
+
+      {canEdit && (
+        <Card className="p-4">
+          <form
+            className="grid grid-cols-1 sm:grid-cols-[1fr_160px_auto] gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              act.mutate({ path: base, method: 'POST', body: { name: name.trim(), monthly_amount: Number(amount), start_month: month } });
+              setName('');
+              setAmount('');
+            }}
+          >
+            <Input required value={name} onChange={(e) => setName(e.target.value)} placeholder="সমিতির নাম" />
+            <Input required type="number" min="1" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="মাসিক চাঁদা" />
+            <Button type="submit">তৈরি করুন</Button>
+          </form>
+        </Card>
+      )}
+
+      {list.isError && <p className="text-rose-600">তথ্য আনা যায়নি।</p>}
+      {list.data?.data.length === 0 && <p className="text-slate-500">এখনো কোনো সমিতি নেই।</p>}
+
+      {list.data?.data.map((s) => (
+        <Card key={s.id} className="p-4 space-y-3 text-slate-800 dark:text-slate-100">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h2 className="font-semibold">{s.name}</h2>
+              <p className="text-sm text-slate-500">
+                জমা <MoneyText amount={s.collected} symbol={currencySymbol} /> / <MoneyText amount={s.expected} symbol={currencySymbol} />
+              </p>
+            </div>
+            {canEdit && (
+              <button type="button" aria-label="সমিতি মুছুন" onClick={() => setRemoving({ path: `${base}/${s.id}`, label: s.name })}>
+                <Trash2 className="h-4 w-4 text-slate-400" />
+              </button>
+            )}
+          </div>
+          {s.members.map((m) => (
+            <div key={m.id} className="flex items-center gap-3 text-sm">
+              <label className="flex flex-1 items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={m.paid}
+                  disabled={!canEdit || act.isPending}
+                  onChange={() => act.mutate({ path: `${base}/${s.id}/members/${m.id}/payment`, method: 'PUT', body: { month, paid: !m.paid } })}
+                />
+                {m.name}
+                {s.turn_member_id === m.id && <span className="rounded-full bg-brand-50 px-2 text-xs text-brand-700">এই মাসে পালা</span>}
+              </label>
+              {canEdit && (
+                <button type="button" aria-label="সদস্য মুছুন" onClick={() => setRemoving({ path: `${base}/${s.id}/members/${m.id}`, label: m.name })}>
+                  <Trash2 className="h-3.5 w-3.5 text-slate-400" />
+                </button>
+              )}
+            </div>
+          ))}
+          {canEdit && (
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                act.mutate({ path: `${base}/${s.id}/members`, method: 'POST', body: { name: (memberNames[s.id] ?? '').trim() } });
+                setMemberNames({ ...memberNames, [s.id]: '' });
+              }}
+            >
+              <Input required value={memberNames[s.id] ?? ''} onChange={(e) => setMemberNames({ ...memberNames, [s.id]: e.target.value })} placeholder="সদস্যের নাম (পালার ক্রমে)" />
+              <Button type="submit" variant="secondary">যোগ</Button>
+            </form>
+          )}
+        </Card>
+      ))}
+
+      <ConfirmDialog
+        open={Boolean(removing)}
+        title="মুছে ফেলবেন?"
+        description={`${removing?.label ?? ''} — এর চাঁদার তথ্যও মুছে যাবে।`}
+        onConfirm={() => {
+          if (removing) act.mutate({ path: removing.path, method: 'DELETE' });
+          setRemoving(null);
+        }}
+        onClose={() => setRemoving(null)}
+      />
+    </div>
+  );
+}
