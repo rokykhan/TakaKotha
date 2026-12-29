@@ -281,3 +281,167 @@ export function WalletsPage() {
         </div>
       )}
 
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="নতুন ওয়ালেট" maxWidthClass="max-w-md">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            createMutation.mutate();
+          }}
+          className="space-y-4"
+        >
+          {formError && <p className="text-sm text-rose-600">{formError}</p>}
+          <Field label="ওয়ালেটের নাম">
+            <Input required value={name} onChange={(e) => setName(e.target.value)} placeholder="যেমন: নগদ, bKash, City Bank" />
+          </Field>
+          <Field label="ধরন">
+            <Select value={type} onChange={(e) => setType(e.target.value as Wallet['type'])}>
+              {Object.entries(WALLET_TYPES).map(([k, v]) => (
+                <option key={k} value={k}>{v}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="প্রারম্ভিক ব্যালেন্স">
+            <AmountInput value={openingBalance} onValueChange={setOpeningBalance} />
+          </Field>
+          {activeAccount?.settings?.multi_currency_enabled && (
+            <Field label="মুদ্রা">
+              <Input
+                maxLength={10}
+                value={walletCurrency}
+                onChange={(e) => setWalletCurrency(e.target.value.toUpperCase())}
+                placeholder="BDT / USD / EUR"
+              />
+            </Field>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setCreateOpen(false)}>বাতিল</Button>
+            <Button type="submit" loading={createMutation.isPending}>সেইভ</Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={transferOpen} onClose={() => setTransferOpen(false)} title="ওয়ালেট ট্রান্সফার" maxWidthClass="max-w-md">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            transferMutation.mutate();
+          }}
+          className="space-y-4"
+        >
+          {formError && <p className="text-sm text-rose-600">{formError}</p>}
+          <Field label="কোন ওয়ালেট থেকে">
+            <Select value={fromWalletId} onChange={(e) => setFromWalletId(e.target.value)}>
+              {wallets.map((w) => (
+                <option key={w.id} value={w.id}>{w.name}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="কোন ওয়ালেটে">
+            <Select value={toWalletId} onChange={(e) => setToWalletId(e.target.value)}>
+              {wallets.map((w) => (
+                <option key={w.id} value={w.id}>{w.name}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="পরিমাণ">
+            <AmountInput min={0.01} required value={transferAmount} onValueChange={setTransferAmount} />
+          </Field>
+          {isCrossCurrencyTransfer && (
+            <Field
+              label={`বিনিময় হার (1 ${fromWallet?.currency} = ? ${toWallet?.currency})`}
+            >
+              <Input
+                type="number"
+                step="0.000001"
+                min="0.000001"
+                required
+                value={exchangeRate}
+                onChange={(e) => setExchangeRate(e.target.value)}
+              />
+            </Field>
+          )}
+          <Field label="নোট (ঐচ্ছিক)">
+            <Input value={transferNote} onChange={(e) => setTransferNote(e.target.value)} placeholder="যেমন: ব্যাংক থেকে ক্যাশ উত্তোলন" />
+          </Field>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setTransferOpen(false)}>বাতিল</Button>
+            <Button type="submit" loading={transferMutation.isPending}>ট্রান্সফার করুন</Button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget)}
+        title="ওয়ালেট আর্কাইভ/মুছে ফেলবেন?"
+        description="এই ওয়ালেটটি মুছে ফেললে এটি আর নতুন লেনদেনে দেখানো হবে না।"
+        loading={deleteMutation.isPending}
+      />
+    </div>
+  );
+}
+
+export function WalletHistoryPage() {
+  const { t } = useTranslation();
+  const { activeAccount, currencySymbol } = useAuth();
+  const locale = useUiStore((s) => s.locale);
+  const accountId = activeAccount?.id;
+  const [page, setPage] = useState(1);
+
+  const historyQuery = useQuery({
+    queryKey: ['wallet-history', accountId, page],
+    enabled: Boolean(accountId),
+    queryFn: () =>
+      apiRequest<{ data: WalletTransaction[]; meta?: PaginationMeta }>(
+        `/accounts/${accountId}/wallets/history?page=${page}`
+      ),
+  });
+
+  const rows = historyQuery.data?.data ?? [];
+
+  return (
+    <div>
+      <PageHeader title={t('wallets.historyTitle')} subtitle={t('wallets.historySubtitle')} backTo="/wallets" />
+      {historyQuery.isLoading ? (
+        <PageSkeleton cards={1} />
+      ) : rows.length === 0 ? (
+        <EmptyState title="কোনো ওয়ালেট হিস্ট্রি নেই" description="ট্রান্সফার বা লেনদেন করলে এখানে দেখা যাবে।" />
+      ) : (
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 dark:bg-slate-800/60 text-left text-xs font-semibold text-slate-500">
+                <tr>
+                  <th className="px-4 py-3">তারিখ</th>
+                  <th className="px-4 py-3">ওয়ালেট</th>
+                  <th className="px-4 py-3">ধরন</th>
+                  <th className="px-4 py-3">নোট</th>
+                  <th className="px-4 py-3 text-right">পরিমাণ</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {rows.map((r) => (
+                  <tr key={r.id}>
+                    <td className="px-4 py-3 whitespace-nowrap">{formatDateDisplay(r.occurred_at, locale)}</td>
+                    <td className="px-4 py-3 font-medium">{r.wallet_name || `#${r.wallet_id}`}</td>
+                    <td className="px-4 py-3">
+                      <Badge tone={r.direction === 'in' ? 'emerald' : 'rose'}>
+                        {r.source_type === 'transfer' ? (r.direction === 'in' ? 'ট্রান্সফার ইন' : 'ট্রান্সফার আউট') : r.source_type}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-3 text-slate-500">{r.note || '—'}</td>
+                    <td className={`px-4 py-3 text-right font-semibold ${r.direction === 'in' ? 'text-emerald-600' : 'text-rose-600'}`}>
+                      <MoneyText amount={r.direction === 'in' ? r.amount : -Number(r.amount)} symbol={currencySymbol} signed />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+      <Pagination meta={historyQuery.data?.meta} onPageChange={setPage} />
+    </div>
+  );
+}
