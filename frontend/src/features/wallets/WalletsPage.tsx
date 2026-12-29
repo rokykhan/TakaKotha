@@ -150,3 +150,134 @@ export function WalletsPage() {
     return `${cur} `;
   };
 
+  return (
+    <div>
+      <PageHeader
+        title={t('wallets.title')}
+        subtitle={t('wallets.subtitle')}
+        actions={
+          <>
+            <Link to="/wallets/history">
+              <Button variant="secondary">
+                <History className="h-4 w-4" />
+                {t('wallets.history')}
+              </Button>
+            </Link>
+            {wallets.length >= 2 && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setFormError(null);
+                  setFromWalletId(String(wallets[0].id));
+                  setToWalletId(String(wallets[1].id));
+                  setTransferOpen(true);
+                }}
+              >
+                <ArrowRightLeft className="h-4 w-4" />
+                {t('wallets.transfer')}
+              </Button>
+            )}
+            <Button
+              onClick={() => {
+                setFormError(null);
+                setCreateOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              {t('wallets.newWallet')}
+            </Button>
+          </>
+        }
+      />
+
+      {walletsQuery.isLoading ? (
+        <PageSkeleton cards={2} />
+      ) : walletsQuery.isError ? (
+        <ErrorState onRetry={() => void walletsQuery.refetch()} />
+      ) : (
+        <div className="space-y-6">
+          <Card className="p-6 bg-gradient-to-br from-slate-900 to-brand-900 text-white border-transparent flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-sm text-teal-100">
+                {mixedCurrencies ? 'মুদ্রাভিত্তিক মোট ব্যালেন্স' : 'মোট ব্যালেন্স (সব ওয়ালেট)'}
+              </p>
+              {mixedCurrencies ? (
+                <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
+                  {Object.entries(totalsByCurrency).map(([cur, total]) => (
+                    <p key={cur} className="text-2xl font-bold">
+                      <MoneyText amount={total} symbol={symbolForCurrency(cur)} />{' '}
+                      <span className="text-xs font-medium text-teal-200">{cur}</span>
+                    </p>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-2 text-3xl font-bold">
+                  <MoneyText amount={walletsQuery.data?.total_balance ?? 0} symbol={currencySymbol} />
+                </p>
+              )}
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs text-teal-100 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showArchived}
+                onChange={(e) => setShowArchived(e.target.checked)}
+                className="rounded"
+              />
+              আর্কাইভড ওয়ালেট দেখান
+            </label>
+          </Card>
+
+          {wallets.length === 0 ? (
+            <EmptyState
+              icon={<WalletIcon className="h-7 w-7" />}
+              title="এখনো কোনো ওয়ালেট যোগ করা হয়নি"
+              description="নগদ, ব্যাংক বা bKash/Nagad ওয়ালেট যোগ করুন।"
+              action={
+                <Button onClick={() => setCreateOpen(true)}>
+                  <Plus className="h-4 w-4" /> নতুন ওয়ালেট যোগ করুন
+                </Button>
+              }
+            />
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {wallets.map((w) => (
+                <Card key={w.id} className={`p-5 flex flex-col justify-between gap-4 ${w.is_archived ? 'opacity-70' : ''}`}>
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <h3 className="font-semibold text-slate-900 dark:text-slate-100">{w.name}</h3>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <Badge tone="brand">{WALLET_TYPES[w.type]}</Badge>
+                        <Badge tone="slate">{w.currency}</Badge>
+                        {w.is_archived && <Badge tone="amber">Archived</Badge>}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => archiveMutation.mutate(w)}
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-amber-50 hover:text-amber-600 dark:hover:bg-amber-950/30 cursor-pointer"
+                        title={w.is_archived ? 'Unarchive wallet' : 'Archive wallet'}
+                        aria-label={w.is_archived ? 'Unarchive wallet' : 'Archive wallet'}
+                      >
+                        {w.is_archived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(w)}
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/30 cursor-pointer"
+                        aria-label="Delete wallet"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <p className="text-2xl font-bold text-slate-900 dark:text-white">
+                    <MoneyText amount={w.current_balance} symbol={symbolForCurrency(w.currency)} />
+                  </p>
+                </Card>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
