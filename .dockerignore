@@ -1,0 +1,35 @@
+# Version control & editor files
+.git
+.github
+.gitignore
+*.md
+
+# Secrets & environment files
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# Dependencies & build artifacts (rebuilt inside Docker)
+node_modules
+frontend/node_modules
+frontend/dist
+backend/vendor
+
+# Runtime caches, logs & user uploads
+backend/storage/logs/*
+backend/storage/app/public/*
+backend/storage/app/private/*
+backend/storage/app/generated/*
+backend/storage/framework/cache/data/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/bootstrap/cache/*.php
+*.log
+*.sqlite
+*.sqlite-journal
