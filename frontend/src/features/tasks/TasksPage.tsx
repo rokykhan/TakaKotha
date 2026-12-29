@@ -147,3 +147,109 @@ export function TasksPage() {
         </div>
       </div>
 
+      {tasksQuery.isLoading ? (
+        <PageSkeleton cards={1} />
+      ) : tasksQuery.isError ? (
+        <ErrorState onRetry={() => void tasksQuery.refetch()} />
+      ) : tasks.length === 0 ? (
+        <EmptyState
+          title={tab === 'ongoing' ? 'কোনো চলমান টাস্ক নেই' : 'কোনো সম্পন্ন টাস্ক নেই'}
+          description="নতুন টাস্ক যোগ করে আপনার কাজগুলো গুছিয়ে রাখুন।"
+          action={
+            tab === 'ongoing' ? (
+              <Button onClick={() => setOpen(true)}>
+                <Plus className="h-4 w-4" /> নতুন টাস্ক যোগ করুন
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <div className="space-y-2.5">
+          {tasks.map((task) => (
+            <Card key={task.id} className="p-4 flex items-start gap-3">
+              <button
+                type="button"
+                onClick={() => toggleMutation.mutate(task.id)}
+                className="mt-0.5 text-slate-400 hover:text-brand-600 cursor-pointer"
+                aria-label="Toggle task"
+              >
+                {task.status === 'completed' ? (
+                  <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                ) : (
+                  <Circle className="h-5 w-5" />
+                )}
+              </button>
+              <div className="flex-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p
+                    className={cn(
+                      'font-medium text-slate-900 dark:text-slate-100',
+                      task.status === 'completed' && 'line-through text-slate-400'
+                    )}
+                  >
+                    {task.title}
+                  </p>
+                  <Badge
+                    tone={task.priority === 'high' ? 'rose' : task.priority === 'medium' ? 'amber' : 'slate'}
+                  >
+                    {task.priority === 'high' ? 'জরুরি' : task.priority === 'medium' ? 'মাঝারি' : 'সাধারণ'}
+                  </Badge>
+                </div>
+                {task.description && (
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{task.description}</p>
+                )}
+                {task.due_date && (
+                  <p className="mt-1 text-xs text-slate-400">
+                    তারিখ: {formatDateDisplay(task.due_date, locale)}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => deleteMutation.mutate(task.id)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                aria-label="Delete task"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </Card>
+          ))}
+        </div>
+      )}
+      <Pagination meta={tasksQuery.data?.meta} onPageChange={setPage} />
+
+      <Modal open={open} onClose={() => setOpen(false)} title="নতুন টাস্ক" maxWidthClass="max-w-md">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            createMutation.mutate();
+          }}
+          className="space-y-4"
+        >
+          <Field label="টাস্কের নাম">
+            <Input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="যেমন: বাড়ি ভাড়া পরিশোধ করা" />
+          </Field>
+          <Field label="বিস্তারিত (ঐচ্ছিক)">
+            <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="অগ্রাধিকার">
+              <Select value={priority} onChange={(e) => setPriority(e.target.value as 'low' | 'medium' | 'high')}>
+                <option value="low">সাধারণ</option>
+                <option value="medium">মাঝারি</option>
+                <option value="high">জরুরি</option>
+              </Select>
+            </Field>
+            <Field label="তারিখ">
+              <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            </Field>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setOpen(false)}>বাতিল</Button>
+            <Button type="submit" loading={createMutation.isPending}>সেইভ</Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
