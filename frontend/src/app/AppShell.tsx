@@ -38,6 +38,9 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { apiRequest } from '@/lib/api';
 import { PinLockOverlay } from '@/features/pin/PinLockOverlay';
 import { SupportChatPanel } from '@/features/support/SupportChat';
+import { OfflineBanner } from '@/features/offline/OfflineBanner';
+import { useOffline } from '@/features/offline/OfflineProvider';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 const NAV_ITEMS = [
   { to: '/', labelKey: 'nav.home', icon: Home, end: true },
@@ -62,7 +65,9 @@ export function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const [supportOpen, setSupportOpen] = useState(false);
-  const { user, accounts, activeAccount, setActiveAccount, logout } = useAuth();
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const { user, accounts, activeAccount, isOfflineAuth, setActiveAccount, logout } = useAuth();
+  const { isOnline, pendingCount, failedCount } = useOffline();
   const activeNav = NAV_ITEMS.find((item) =>
     item.end ? location.pathname === item.to : location.pathname.startsWith(item.to)
   );
@@ -143,8 +148,8 @@ export function AppShell() {
   const unreadQuery = useQuery({
     queryKey: ['notifications-unread'],
     queryFn: () => apiRequest<{ unread_count: number }>('/notifications?limit=1'),
-    enabled: Boolean(user),
-    refetchInterval: 60_000,
+    enabled: Boolean(user) && isOnline && !isOfflineAuth,
+    refetchInterval: isOnline && !isOfflineAuth ? 60_000 : false,
   });
 
   const handleTogglePrivacy = () => {
@@ -169,6 +174,16 @@ export function AppShell() {
   };
 
   const handleLogout = async () => {
+    if (pendingCount + failedCount > 0) {
+      setLogoutConfirmOpen(true);
+      return;
+    }
+    await logout();
+    navigate('/login');
+  };
+
+  const confirmLogout = async () => {
+    setLogoutConfirmOpen(false);
     await logout();
     navigate('/login');
   };
@@ -437,9 +452,19 @@ export function AppShell() {
 
         {/* Page body */}
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 max-w-7xl w-full mx-auto">
+          <OfflineBanner />
           <Outlet />
         </main>
       </div>
+
+      <ConfirmDialog
+        open={logoutConfirmOpen}
+        onClose={() => setLogoutConfirmOpen(false)}
+        onConfirm={() => void confirmLogout()}
+        title="অফলাইন হিসাব পাঠানো বাকি আছে"
+        description={`আপনার ${formatDigits(pendingCount + failedCount, numeralStyle)}টি হিসাব এখনো সার্ভারে পাঠানো হয়নি। লগ আউট করলে সেগুলো এই ডিভাইসে আপনার অ্যাকাউন্টের জন্য নিরাপদে জমা থাকবে এবং অন্য কেউ তা দেখতে বা পাঠাতে পারবে না। তবুও লগ আউট করবেন?`}
+        confirmLabel="লগ আউট করুন"
+      />
 
       {/* Qora Live Support Chat Drawer */}
       {supportOpen && (

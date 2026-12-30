@@ -1,6 +1,8 @@
-import React, { createContext, useContext, useEffect } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api';
+import { authSnapshotKey, offlineStore, type AuthSnapshot } from '@/lib/offlineStorage';
+import { isNetworkError } from '@/lib/offlineSync';
 import type { Account, User } from '@/types';
 import { useUiStore } from '@/stores/uiStore';
 import i18n from '@/i18n';
@@ -12,6 +14,7 @@ interface AuthContextValue {
   currencySymbol: string;
   isLoading: boolean;
   isAuthenticated: boolean;
+  isOfflineAuth: boolean;
   setActiveAccount: (id: number) => void;
   refetchAuth: () => Promise<void>;
   logout: () => Promise<void>;
@@ -28,13 +31,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const setLocale = useUiStore((s) => s.setLocale);
   const setNumeralStyle = useUiStore((s) => s.setNumeralStyle);
   const setPrivacyMode = useUiStore((s) => s.setPrivacyMode);
+  const [isOfflineAuth, setIsOfflineAuth] = useState(false);
 
   const meQuery = useQuery({
     queryKey: ['me'],
     queryFn: async () => {
       try {
-        return await apiRequest<{ user: User; accounts: Account[] }>('/me');
-      } catch {
+        const res = await apiRequest<{ user: User; accounts: Account[] }>('/me');
+        setIsOfflineAuth(false);
+        await offlineStore.setSnapshot<AuthSnapshot>(authSnapshotKey(), {
+          user: res.user,
+          accounts: res.accounts,
+          savedAt: new Date().toISOString(),
+        });
+        return res;
+      } catch (err) {
+        if (isNetworkError(err)) {
+          const cached = await offlineStore.getSnapshot<AuthSnapshot>(authSnapshotKey());
+          if (cached?.user) {
+            setIsOfflineAuth(true);
+            return { user: cached.user, accounts: cached.accounts };
+          }
+        }
+        setIsOfflineAuth(false);
         return null;
       }
     },
@@ -90,6 +109,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
+    setIsOfflineAuth(false);
+    await offlineStore.deleteSnapshot(authSnapshotKey());
     setActiveAccountId(null);
     queryClient.clear();
     queryClient.setQueryData(['me'], null);
@@ -104,6 +125,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         currencySymbol,
         isLoading: meQuery.isLoading,
         isAuthenticated: Boolean(user),
+        isOfflineAuth,
         setActiveAccount: (id: number) => {
           setActiveAccountId(id);
           queryClient.invalidateQueries();

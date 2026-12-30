@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Delete, Lock, LogOut } from 'lucide-react';
 import { apiRequest, ApiError } from '@/lib/api';
+import { isNetworkError } from '@/lib/offlineSync';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useUiStore } from '@/stores/uiStore';
 import { formatDigits } from '@/lib/format';
@@ -30,7 +31,9 @@ export function PinLockOverlay() {
       setShaking(true);
       setTimeout(() => setShaking(false), 400);
       setDigits('');
-      if (err instanceof ApiError) {
+      if (isNetworkError(err)) {
+        setError('পিন যাচাই করতে ইন্টারনেট সংযোগ প্রয়োজন।');
+      } else if (err instanceof ApiError) {
         setError(err.message);
       } else {
         setError('ভুল পিন কোড');

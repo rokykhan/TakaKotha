@@ -26,6 +26,15 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiRequest, ApiError, makeIdempotencyKey } from '@/lib/api';
+import {
+  accountMetaKey,
+  dashboardSnapshotKey,
+  offlineStore,
+  type AccountMetaSnapshot,
+  type DashboardSnapshot,
+} from '@/lib/offlineStorage';
+import { isNetworkError } from '@/lib/offlineSync';
+import { useOffline } from '@/features/offline/OfflineProvider';
 import { evaluateAmount, isCalculation } from '@/lib/calc';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useUiStore } from '@/stores/uiStore';
@@ -94,7 +103,9 @@ function formatTimeShort(iso: string | undefined, locale: 'bn' | 'en'): string {
 
 export function DashboardPage() {
   const { t } = useTranslation();
-  const { activeAccount, currencySymbol } = useAuth();
+  const { user, activeAccount, currencySymbol, isOfflineAuth } = useAuth();
+  const { isOnline, enqueueEntry } = useOffline();
+  const userId = user?.id ?? null;
   const locale = useUiStore((s) => s.locale);
   const numeralStyle = useUiStore((s) => s.numeralStyle);
   const searchAsCategory = useUiStore((s) => s.searchAsCategory);
@@ -203,34 +214,101 @@ export function DashboardPage() {
     return () => document.removeEventListener('mousedown', onDown);
   }, [menuOpen, filtersOpen, modalMenuOpen]);
 
+  const [usingCachedDashboard, setUsingCachedDashboard] = useState(false);
+
   const dashboardQuery = useQuery({
     queryKey: ['dashboard', accountId, scope, month, page, search, typeFilter, categoryFilter, walletFilter],
     enabled: Boolean(accountId),
-    queryFn: () => {
+    queryFn: async () => {
+      const canCache = page === 1 && !search.trim() && typeFilter === 'all' && !categoryFilter && !walletFilter;
+      const cacheKey = userId && accountId ? dashboardSnapshotKey(userId, accountId, scope, month) : null;
       const params = new URLSearchParams({ scope, month, page: String(page) });
       if (search.trim()) params.set('q', search.trim());
       if (typeFilter !== 'all') params.set('type', typeFilter);
       if (categoryFilter) params.set('category_id', categoryFilter);
       if (walletFilter) params.set('wallet_id', walletFilter);
-      return apiRequest<DashboardSummary>(`/accounts/${accountId}/dashboard?${params.toString()}`);
+
+      try {
+        const res = await apiRequest<DashboardSummary>(`/accounts/${accountId}/dashboard?${params.toString()}`);
+        setUsingCachedDashboard(false);
+        if (canCache && cacheKey) {
+          await offlineStore.setSnapshot<DashboardSnapshot>(cacheKey, {
+            summary: res,
+            savedAt: new Date().toISOString(),
+          });
+        }
+        return res;
+      } catch (err) {
+        if (isNetworkError(err) && cacheKey) {
+          const cached = await offlineStore.getSnapshot<DashboardSnapshot>(cacheKey);
+          if (cached?.summary) {
+            setUsingCachedDashboard(true);
+            return cached.summary;
+          }
+        }
+        throw err;
+      }
     },
   });
 
   const categoriesQuery = useQuery({
     queryKey: ['categories', accountId],
     enabled: Boolean(accountId),
-    queryFn: () => apiRequest<{ data: Category[] }>(`/accounts/${accountId}/categories`),
+    queryFn: async () => {
+      const metaKey = userId && accountId ? accountMetaKey(userId, accountId) : null;
+      try {
+        const res = await apiRequest<{ data: Category[] }>(`/accounts/${accountId}/categories`);
+        if (metaKey) {
+          const prev = await offlineStore.getSnapshot<AccountMetaSnapshot>(metaKey);
+          await offlineStore.setSnapshot<AccountMetaSnapshot>(metaKey, {
+            wallets: prev?.wallets ?? [],
+            categories: res.data,
+            savedAt: new Date().toISOString(),
+          });
+        }
+        return res;
+      } catch (err) {
+        if (isNetworkError(err) && metaKey) {
+          const cached = await offlineStore.getSnapshot<AccountMetaSnapshot>(metaKey);
+          if (cached?.categories) {
+            return { data: cached.categories };
+          }
+        }
+        throw err;
+      }
+    },
   });
 
   const walletsQuery = useQuery({
     queryKey: ['wallets', accountId],
     enabled: Boolean(accountId),
-    queryFn: () =>
-      apiRequest<{
-        data: Wallet[];
-        total_balance?: string | null;
-        totals_by_currency?: Record<string, string>;
-      }>(`/accounts/${accountId}/wallets`),
+    queryFn: async () => {
+      const metaKey = userId && accountId ? accountMetaKey(userId, accountId) : null;
+      try {
+        const res = await apiRequest<{
+          data: Wallet[];
+          total_balance?: string | null;
+          totals_by_currency?: Record<string, string>;
+        }>(`/accounts/${accountId}/wallets`);
+        if (metaKey) {
+          const prev = await offlineStore.getSnapshot<AccountMetaSnapshot>(metaKey);
+          await offlineStore.setSnapshot<AccountMetaSnapshot>(metaKey, {
+            wallets: res.data,
+            categories: prev?.categories ?? [],
+            savedAt: new Date().toISOString(),
+          });
+        }
+        return res;
+      } catch (err) {
+        if (isNetworkError(err) && metaKey) {
+          const cached = await offlineStore.getSnapshot<AccountMetaSnapshot>(metaKey);
+          if (cached?.wallets) {
+            return { data: cached.wallets, total_balance: null };
+          }
+        }
+        throw err;
+      }
+    },
   });
 
   const duesWidgetQuery = useQuery({
@@ -300,6 +378,10 @@ export function DashboardPage() {
   };
 
   const openEditModal = (tx: Transaction) => {
+    if (!isOnline || isOfflineAuth) {
+      pushToast('info', 'অফলাইনে হিসাব সম্পাদনা করা যায় না। ইন্টারনেট চালু করুন।');
+      return;
+    }
     setEditingTx(tx);
     setTxType(tx.type);
     setAmount(String(Number(tx.amount)));
@@ -319,12 +401,40 @@ export function DashboardPage() {
   };
 
   const saveMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (): Promise<{ queued: boolean }> => {
       if (!accountId) throw new Error('No account');
       const parsedAmount = evaluateAmount(amount);
       if (parsedAmount === null || parsedAmount <= 0) {
         throw new ApiError('সঠিক পরিমাণ বা হিসাব লিখুন (যেমন: 20+20 বা 500)', 422);
       }
+
+      const offlineNow = !isOnline || isOfflineAuth;
+
+      // Offline first version: only new income/expense JSON entries are queued.
+      if (offlineNow) {
+        if (editingTx) {
+          throw new ApiError('অফলাইনে পুরনো হিসাব সম্পাদনা করা যায় না। ইন্টারনেট চালু করুন।', 0);
+        }
+        if (recurringEnabled) {
+          throw new ApiError('অফলাইনে রিকারিং নিয়ম যোগ করা যায় না। আগে রিকারিং বন্ধ করুন।', 0);
+        }
+        if (receiptFile) {
+          throw new ApiError('অফলাইনে রসিদের ছবি পাঠানো যায় না। ছবি সরিয়ে সংরক্ষণ করুন।', 0);
+        }
+        await enqueueEntry({
+          accountId,
+          type: txType,
+          amount: parsedAmount,
+          currency: effectiveCurrency,
+          exchange_rate: needsExchangeRate ? Number(exchangeRate) : 1,
+          category_id: categoryId ? Number(categoryId) : null,
+          wallet_id: walletId ? Number(walletId) : null,
+          description: description.trim() || null,
+          occurred_at: occurredAt,
+        });
+        return { queued: true };
+      }
+
       const useFormData = Boolean(receiptFile) || (Boolean(editingTx) && removeReceipt);
 
       const createRecurringIfNeeded = async () => {
@@ -363,19 +473,20 @@ export function DashboardPage() {
         if (editingTx && removeReceipt && !receiptFile) fd.append('remove_receipt', '1');
         if (editingTx) {
           fd.append('_method', 'PUT');
-          return apiRequest(`/accounts/${accountId}/transactions/${editingTx.id}`, {
+          await apiRequest(`/accounts/${accountId}/transactions/${editingTx.id}`, {
             method: 'POST',
             idempotencyKey: makeIdempotencyKey(),
             body: fd,
           });
+          return { queued: false };
         }
-        const created = await apiRequest(`/accounts/${accountId}/transactions`, {
+        await apiRequest(`/accounts/${accountId}/transactions`, {
           method: 'POST',
           idempotencyKey: makeIdempotencyKey(),
           body: fd,
         });
         await createRecurringIfNeeded();
-        return created;
+        return { queued: false };
       }
 
       const payload: Record<string, unknown> = {
@@ -389,21 +500,56 @@ export function DashboardPage() {
         occurred_at: occurredAt,
       };
       if (editingTx) {
-        return apiRequest(`/accounts/${accountId}/transactions/${editingTx.id}`, {
+        await apiRequest(`/accounts/${accountId}/transactions/${editingTx.id}`, {
           method: 'PUT',
           idempotencyKey: makeIdempotencyKey(),
           body: payload,
         });
+        return { queued: false };
       }
-      const created = await apiRequest(`/accounts/${accountId}/transactions`, {
-        method: 'POST',
-        idempotencyKey: makeIdempotencyKey(),
-        body: payload,
-      });
+
+      const idempotencyKey = makeIdempotencyKey();
+      try {
+        await apiRequest(`/accounts/${accountId}/transactions`, {
+          method: 'POST',
+          idempotencyKey,
+          body: payload,
+        });
+      } catch (err) {
+        // Connection dropped during save: store in queue so it is never lost
+        if (isNetworkError(err) && !recurringEnabled) {
+          await enqueueEntry({
+            id: idempotencyKey,
+            accountId,
+            type: txType,
+            amount: parsedAmount,
+            currency: effectiveCurrency,
+            exchange_rate: needsExchangeRate ? Number(exchangeRate) : 1,
+            category_id: categoryId ? Number(categoryId) : null,
+            wallet_id: walletId ? Number(walletId) : null,
+            description: description.trim() || null,
+            occurred_at: occurredAt,
+          });
+          return { queued: true };
+        }
+        throw err;
+      }
       await createRecurringIfNeeded();
-      return created;
+      return { queued: false };
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
+      if (result?.queued) {
+        if (quickEntryMode) {
+          setQuickSavedCount((n) => n + 1);
+          setAmount('');
+          setDescription('');
+          setReceiptFile(null);
+        } else {
+          setModalOpen(false);
+        }
+        pushToast('info', 'অফলাইনে সংরক্ষণ হয়েছে — ইন্টারনেট এলে পাঠানো হবে');
+        return;
+      }
       if (!editingTx && quickEntryMode) {
         setQuickSavedCount((n) => n + 1);
         setAmount('');
@@ -434,6 +580,9 @@ export function DashboardPage() {
 
   const deleteMutation = useMutation({
     mutationFn: async (tx: Transaction) => {
+      if (!isOnline || isOfflineAuth) {
+        throw new ApiError('অফলাইনে হিসাব মুছে ফেলা যায় না। ইন্টারনেট চালু করুন।', 0);
+      }
       return apiRequest(`/accounts/${accountId}/transactions/${tx.id}`, {
         method: 'DELETE',
         idempotencyKey: makeIdempotencyKey(),
@@ -454,11 +603,15 @@ export function DashboardPage() {
   });
 
   const bulkDeleteMutation = useMutation({
-    mutationFn: (ids: number[]) =>
-      apiRequest<{ message: string }>(`/accounts/${accountId}/transactions/bulk-delete`, {
+    mutationFn: (ids: number[]) => {
+      if (!isOnline || isOfflineAuth) {
+        throw new ApiError('অফলাইনে হিসাব মুছে ফেলা যায় না। ইন্টারনেট চালু করুন।', 0);
+      }
+      return apiRequest<{ message: string }>(`/accounts/${accountId}/transactions/bulk-delete`, {
         method: 'POST',
         body: { ids },
-      }),
+      });
+    },
     onSuccess: (res) => {
       pushToast('success', res.message || 'নির্বাচিত লেনদেন ট্র্যাশে পাঠানো হয়েছে');
       setSelectedIds([]);
@@ -1121,6 +1274,11 @@ export function DashboardPage() {
             </div>
 
             {/* 3-Column Metrics Row: আয় | ব্যয় | অবশিষ্ট */}
+            {(usingCachedDashboard || !isOnline || isOfflineAuth) && (
+              <div className="flex justify-center">
+                <Badge tone="amber">পুরনো হিসাব (অফলাইন)</Badge>
+              </div>
+            )}
             <div className="grid grid-cols-3 gap-2 text-center pb-1">
               <div>
                 <p className="text-xs font-medium text-slate-500 dark:text-slate-400">আয়</p>
@@ -1339,6 +1497,11 @@ export function DashboardPage() {
               }}
               className="px-6 pb-6 space-y-4"
             >
+              {(!isOnline || isOfflineAuth) && !editingTx && (
+                <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2 text-xs text-amber-800 dark:text-amber-200">
+                  অফলাইন মোড: এই হিসাবটি ডিভাইসে জমা থাকবে এবং ইন্টারনেট এলে পাঠানো হবে। (রসিদ ও রিকারিং শুধু অনলাইনে)
+                </div>
+              )}
               {formError && (
                 <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2 text-sm text-rose-600 dark:text-rose-300">
                   {formError}
@@ -1584,7 +1747,9 @@ export function DashboardPage() {
                   ? 'সংরক্ষণ হচ্ছে...'
                   : editingTx
                     ? 'আপডেট করুন'
-                    : 'অ্যাড করুন'}
+                    : !isOnline || isOfflineAuth
+                      ? 'অফলাইনে জমা রাখুন'
+                      : 'অ্যাড করুন'}
               </button>
             </form>
             </div>

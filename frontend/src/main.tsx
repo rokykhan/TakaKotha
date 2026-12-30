@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom';
 import './i18n';
 import './index.css';
 import { AuthProvider } from './features/auth/AuthContext';
+import { OfflineProvider } from './features/offline/OfflineProvider';
 import { ToastContainer } from './components/ToastContainer';
 import { AppRouter } from './app/AppRouter';
 
@@ -23,8 +24,10 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <AuthProvider>
-          <AppRouter />
-          <ToastContainer />
+          <OfflineProvider>
+            <AppRouter />
+            <ToastContainer />
+          </OfflineProvider>
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>
