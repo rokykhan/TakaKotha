@@ -34,11 +34,11 @@ export function Modal({ open, onClose, title, children, maxWidthClass = 'max-w-l
         aria-modal="true"
         aria-label={title}
         className={cn(
-          'relative z-10 w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl max-h-[90vh] flex flex-col',
+          'relative z-10 w-full rounded-xl bg-white dark:bg-[#121a21] border border-[#e2e6e0] dark:border-[#24303a] shadow-2xl max-h-[90vh] flex flex-col',
           maxWidthClass
         )}
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[#e2e6e0] dark:border-[#24303a]">
           <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
           <button
             type="button"

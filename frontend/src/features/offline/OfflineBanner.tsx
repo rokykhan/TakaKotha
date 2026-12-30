@@ -91,7 +91,7 @@ export function OfflineBanner() {
               'flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-2.5 text-sm',
               failedCount > 0
                 ? 'border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200'
-                : 'border-blue-200 dark:border-blue-800/70 bg-blue-50 dark:bg-blue-950/30 text-blue-900 dark:text-blue-200'
+                : 'border-brand-200 dark:border-brand-800/70 bg-brand-50 dark:bg-brand-950/30 text-brand-900 dark:text-brand-200'
             )}
           >
             <div className="flex flex-wrap items-center gap-2 min-w-0">

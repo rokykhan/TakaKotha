@@ -15,18 +15,18 @@ interface PageHeaderProps {
 export function PageHeader({ title, subtitle, backTo, actions, className }: PageHeaderProps) {
   const { t } = useTranslation();
   return (
-    <div className={cn('flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6', className)}>
+    <div className={cn('flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-4 mb-6 border-b border-[#e2e6e0] dark:border-[#24303a]', className)}>
       <div>
         {backTo && (
           <Link
             to={backTo}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400 mb-1.5 transition-colors"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-brand-700 dark:text-slate-400 dark:hover:text-brand-300 mb-1.5 transition-colors"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>{t('common.back')}</span>
           </Link>
         )}
-        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-50 tracking-tight">
+        <h1 className="text-xl sm:text-2xl font-bold text-[#101820] dark:text-slate-50 tracking-[-0.015em]">
           {title}
         </h1>
         {subtitle && (

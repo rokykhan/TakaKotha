@@ -696,7 +696,7 @@ export function DashboardPage() {
                     setCategoryFilter(e.target.value);
                     setPage(1);
                   }}
-                  className="w-full h-12 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 text-sm text-slate-800 dark:text-slate-100 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer"
+                  className="w-full h-11 rounded-xl border border-[#d6dbd4] dark:border-[#2c3a46] bg-white dark:bg-[#121a21] px-4 text-sm text-[#101820] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-600/25 cursor-pointer"
                 >
                   <option value="">সব ক্যাটাগরি (কুইক ফিল্টার)</option>
                   {categories.map((c) => (
@@ -716,7 +716,7 @@ export function DashboardPage() {
                     setPage(1);
                   }}
                   placeholder={locale === 'bn' ? 'সার্চ...' : 'Search...'}
-                  className="w-full h-12 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 pl-11 pr-4 text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                  className="w-full h-11 rounded-xl border border-[#d6dbd4] dark:border-[#2c3a46] bg-white dark:bg-[#121a21] pl-11 pr-4 text-sm text-[#101820] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-600/25"
                 />
               </div>
             )}
@@ -724,7 +724,7 @@ export function DashboardPage() {
             {/* Voice entry shortcut */}
             <Link
               to="/tools"
-              className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-600 hover:bg-teal-700 text-white shadow-sm transition-colors"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#d6dbd4] dark:border-[#2c3a46] bg-white dark:bg-[#121a21] hover:bg-brand-50 hover:border-brand-300 dark:hover:bg-brand-900/25 text-brand-700 dark:text-brand-300 transition-colors"
               aria-label="বলে লিখুন"
               title="বলে লিখুন"
             >
@@ -736,7 +736,7 @@ export function DashboardPage() {
               <button
                 type="button"
                 onClick={() => setFiltersOpen((v) => !v)}
-                className="relative inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors cursor-pointer"
+                className="relative inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-700 hover:bg-brand-800 text-white transition-colors cursor-pointer"
                 aria-label="Filters"
                 title="ফিল্টার"
               >
@@ -761,7 +761,7 @@ export function DashboardPage() {
                           setWalletFilter('');
                           setPage(1);
                         }}
-                        className="text-xs font-medium text-blue-600 hover:underline cursor-pointer"
+                        className="text-xs font-medium text-brand-700 hover:underline cursor-pointer"
                       >
                         রিসেট
                       </button>
@@ -821,7 +821,7 @@ export function DashboardPage() {
               <button
                 type="button"
                 onClick={() => setMenuOpen((v) => !v)}
-                className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#d6dbd4] dark:border-[#2c3a46] bg-white dark:bg-[#121a21] text-slate-700 dark:text-slate-200 hover:bg-[#eef1ec] dark:hover:bg-[#1d2832] transition-colors cursor-pointer"
                 aria-label={t('common.moreOptions')}
                 title={t('common.moreOptions')}
               >
@@ -887,7 +887,7 @@ export function DashboardPage() {
                     }}
                     className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                   >
-                    <CheckSquare className={cn('h-4.5 w-4.5', selectionMode ? 'text-blue-600' : 'text-slate-500')} />
+                    <CheckSquare className={cn('h-4.5 w-4.5', selectionMode ? 'text-brand-700' : 'text-slate-500')} />
                     <span>{selectionMode ? 'নির্বাচন বন্ধ করুন' : 'নির্বাচন'}</span>
                   </button>
 
@@ -899,7 +899,7 @@ export function DashboardPage() {
                       type="checkbox"
                       checked={searchAsCategory}
                       onChange={(e) => setSearchAsCategory(e.target.checked)}
-                      className="h-4 w-4 rounded accent-blue-600 cursor-pointer"
+                      className="h-4 w-4 rounded accent-brand-700 cursor-pointer"
                     />
                   </label>
                   <label className="flex items-center justify-between gap-3 px-4 py-2 text-sm text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
@@ -908,7 +908,7 @@ export function DashboardPage() {
                       type="checkbox"
                       checked={showDescriptionLabel}
                       onChange={(e) => setShowDescriptionLabel(e.target.checked)}
-                      className="h-4 w-4 rounded accent-blue-600 cursor-pointer"
+                      className="h-4 w-4 rounded accent-brand-700 cursor-pointer"
                     />
                   </label>
                   <label className="flex items-center justify-between gap-3 px-4 py-2 text-sm text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
@@ -917,7 +917,7 @@ export function DashboardPage() {
                       type="checkbox"
                       checked={showMonthlyPercentBar}
                       onChange={(e) => setShowMonthlyPercentBar(e.target.checked)}
-                      className="h-4 w-4 rounded accent-blue-600 cursor-pointer"
+                      className="h-4 w-4 rounded accent-brand-700 cursor-pointer"
                     />
                   </label>
                   <label className="flex items-center justify-between gap-3 px-4 py-2 text-sm text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
@@ -929,7 +929,7 @@ export function DashboardPage() {
                       type="checkbox"
                       checked={showHomeWidgets}
                       onChange={(e) => setShowHomeWidgets(e.target.checked)}
-                      className="h-4 w-4 rounded accent-blue-600 cursor-pointer"
+                      className="h-4 w-4 rounded accent-brand-700 cursor-pointer"
                     />
                   </label>
                 </div>
@@ -942,7 +942,7 @@ export function DashboardPage() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <Link
                 to="/wallets"
-                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 hover:border-blue-300 dark:hover:border-blue-700 transition-colors"
+                className="rounded-xl bg-white dark:bg-[#121a21] border border-[#e2e6e0] dark:border-[#24303a] p-4 hover:border-brand-400 dark:hover:border-brand-700 transition-colors"
               >
                 <p className="text-xs font-medium text-slate-500">মোট ওয়ালেট ব্যালেন্স</p>
                 <p className="mt-1 text-lg font-bold text-slate-900 dark:text-white">
@@ -976,14 +976,14 @@ export function DashboardPage() {
 
           {/* Selection mode toolbar */}
           {selectionMode && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 px-4 py-2.5 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-brand-50 dark:bg-brand-950/35 border border-brand-200 dark:border-brand-800 px-4 py-2.5 text-sm">
               <div className="flex items-center gap-3">
                 <label className="inline-flex items-center gap-2 font-medium text-slate-800 dark:text-slate-100 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={txList.length > 0 && selectedIds.length === txList.length}
                     onChange={toggleSelectAll}
-                    className="h-4 w-4 rounded accent-blue-600 cursor-pointer"
+                    className="h-4 w-4 rounded accent-brand-700 cursor-pointer"
                   />
                   সব নির্বাচন ({formatDigits(selectedIds.length, numeralStyle)})
                 </label>
@@ -1036,32 +1036,35 @@ export function DashboardPage() {
               />
             </Card>
           ) : (
-            <div className="space-y-5">
+            <div className="space-y-4">
               {groupedDays.map((group) => {
                 const dayNet = group.income - group.expense;
                 return (
-                  <section key={group.date} className="space-y-2">
-                    {/* Day header row: Date left, compact daily totals right */}
-                    <div className="flex items-center justify-between px-1.5 text-xs">
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">
+                  <section
+                    key={group.date}
+                    className="rounded-xl border border-[#e2e6e0] dark:border-[#24303a] bg-white dark:bg-[#121a21] overflow-hidden"
+                  >
+                    {/* Day ledger header: Date left, compact tabular totals right */}
+                    <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-[#f2f4f0] dark:bg-[#17212a] border-b border-[#e2e6e0] dark:border-[#24303a] text-xs">
+                      <span className="font-semibold text-[#101820] dark:text-slate-200">
                         {formatDateDisplay(group.date, locale)}
                       </span>
                       <div className="flex items-center gap-3 font-semibold tabular-nums">
-                        <span className="text-slate-400 font-medium">মোট</span>
-                        <span className="text-emerald-600 dark:text-emerald-400">
+                        <span className="text-[#52606d] dark:text-slate-400 font-medium hidden sm:inline">মোট</span>
+                        <span className="text-emerald-700 dark:text-emerald-400">
                           <MoneyText amount={group.income} symbol="" />
                         </span>
-                        <span className="text-rose-600 dark:text-rose-400">
+                        <span className="text-rose-700 dark:text-rose-400">
                           <MoneyText amount={group.expense} symbol="" />
                         </span>
-                        <span className="text-blue-600 dark:text-blue-400">
+                        <span className="text-brand-700 dark:text-brand-300">
                           <MoneyText amount={dayNet} symbol="" />
                         </span>
                       </div>
                     </div>
 
-                    {/* Soft green / rose entry cards */}
-                    <div className="space-y-2">
+                    {/* Ruled ledger rows with left income/expense ink bar */}
+                    <div className="divide-y divide-[#eaede8] dark:divide-[#1f2a33]">
                       {group.items.map((tx) => {
                         const isInc = tx.type === 'income';
                         const catLabel = tx.category?.name_bn || tx.category?.name;
@@ -1076,11 +1079,11 @@ export function DashboardPage() {
                           <div
                             key={tx.id}
                             className={cn(
-                              'relative flex items-center gap-3.5 rounded-2xl px-4 py-3.5 border transition-all',
+                              'relative flex items-center gap-3.5 px-4 py-3 border-l-[3px] transition-colors',
                               isInc
-                                ? 'bg-[#f2faf4] dark:bg-emerald-950/25 border-emerald-100/80 dark:border-emerald-900/40'
-                                : 'bg-[#fdf4f4] dark:bg-rose-950/25 border-rose-100/80 dark:border-rose-900/40',
-                              selectionMode && selectedIds.includes(tx.id) && 'ring-2 ring-blue-500'
+                                ? 'border-l-emerald-600 hover:bg-[#f4faf5] dark:hover:bg-emerald-950/15'
+                                : 'border-l-rose-600 hover:bg-[#fdf5f5] dark:hover:bg-rose-950/15',
+                              selectionMode && selectedIds.includes(tx.id) && 'bg-brand-50/70 dark:bg-brand-950/25'
                             )}
                           >
                             {selectionMode && (
@@ -1088,17 +1091,17 @@ export function DashboardPage() {
                                 type="checkbox"
                                 checked={selectedIds.includes(tx.id)}
                                 onChange={() => toggleSelect(tx.id)}
-                                className="h-4 w-4 shrink-0 rounded accent-blue-600 cursor-pointer"
+                                className="h-4 w-4 shrink-0 rounded accent-brand-700 cursor-pointer"
                               />
                             )}
 
-                            {/* Circular + / - indicator */}
+                            {/* Minimal +/- ink glyph */}
                             <div
                               className={cn(
-                                'flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-bold',
+                                'flex h-8 w-8 shrink-0 items-center justify-center rounded-md font-bold',
                                 isInc
-                                  ? 'bg-[#dcf2e2] dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300'
-                                  : 'bg-[#f9dedf] dark:bg-rose-900/60 text-rose-700 dark:text-rose-300'
+                                  ? 'bg-[#e6f4ea] dark:bg-emerald-900/45 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-[#fbeaea] dark:bg-rose-900/45 text-rose-700 dark:text-rose-300'
                               )}
                             >
                               {isInc ? <Plus className="h-4 w-4 stroke-[2.5]" /> : <Minus className="h-4 w-4 stroke-[2.5]" />}
@@ -1106,22 +1109,22 @@ export function DashboardPage() {
 
                             {/* Description + meta */}
                             <div className="flex-1 min-w-0">
-                              <p className="text-[15px] font-medium text-slate-900 dark:text-slate-100 truncate">
+                              <p className="text-[15px] font-medium text-[#101820] dark:text-slate-100 truncate">
                                 {primaryText}
                               </p>
-                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[#52606d] dark:text-slate-400">
                                 {timeLabel && <span>{timeLabel}</span>}
                                 {catLabel && tx.description && (
                                   <Badge tone={isInc ? 'emerald' : 'rose'} className="py-0 text-[10px]">
                                     {catLabel}
                                   </Badge>
                                 )}
-                                {tx.wallet?.name && <span>• {tx.wallet.name}</span>}
+                                {tx.wallet?.name && <span>{tx.wallet.name}</span>}
                                 {tx.receipt_url && (
                                   <button
                                     type="button"
                                     onClick={() => setPreviewReceiptUrl(tx.receipt_url!)}
-                                    className="inline-flex items-center gap-1 rounded-full bg-white/80 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-blue-600 dark:text-blue-300 hover:bg-blue-50 cursor-pointer"
+                                    className="inline-flex items-center gap-1 rounded bg-[#eef1ec] dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-brand-700 dark:text-brand-300 hover:bg-brand-50 cursor-pointer"
                                   >
                                     <Paperclip className="h-3 w-3" />
                                     রসিদ
@@ -1134,7 +1137,7 @@ export function DashboardPage() {
                             <p
                               className={cn(
                                 'text-base sm:text-lg font-bold tabular-nums whitespace-nowrap',
-                                isInc ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                                isInc ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'
                               )}
                             >
                               <MoneyText amount={tx.amount} symbol="" />
@@ -1202,17 +1205,17 @@ export function DashboardPage() {
 
         {/* ==================== RIGHT COLUMN: Sticky Summary Card ==================== */}
         <aside className="lg:sticky lg:top-[96px] space-y-4">
-          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 shadow-sm p-4 space-y-5">
+          <div className="rounded-xl bg-white dark:bg-[#121a21] border border-[#e2e6e0] dark:border-[#24303a] p-4 space-y-5">
             {/* Segmented Period Switcher: আজ | ‹ ডিসেম্বর › | মোট */}
-            <div className="flex items-center gap-1 rounded-2xl bg-[#f1f3f6] dark:bg-slate-800 p-1">
+            <div className="flex items-center gap-1 rounded-lg bg-[#eef1ec] dark:bg-[#1a242d] p-1">
               <button
                 type="button"
                 onClick={() => { setScope('today'); setPage(1); }}
                 className={cn(
-                  'flex-1 rounded-xl py-2.5 text-sm font-semibold transition-all cursor-pointer',
+                  'flex-1 rounded-md py-2 text-sm font-semibold transition-colors cursor-pointer',
                   scope === 'today'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-900'
+                    ? 'bg-brand-700 text-white'
+                    : 'text-[#52606d] dark:text-slate-300 hover:text-[#101820]'
                 )}
               >
                 আজ
@@ -1220,10 +1223,10 @@ export function DashboardPage() {
 
               <div
                 className={cn(
-                  'flex-[1.5] flex items-center justify-between rounded-xl px-1.5 py-2 text-sm font-semibold transition-all',
+                  'flex-[1.5] flex items-center justify-between rounded-md px-1.5 py-1.5 text-sm font-semibold transition-colors',
                   scope === 'month'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/50 dark:hover:bg-slate-700/50'
+                    ? 'bg-brand-700 text-white'
+                    : 'text-[#52606d] dark:text-slate-300 hover:bg-[#e2e6e0]/70 dark:hover:bg-[#23303b]'
                 )}
               >
                 <button
@@ -1263,10 +1266,10 @@ export function DashboardPage() {
                 type="button"
                 onClick={() => { setScope('all'); setPage(1); }}
                 className={cn(
-                  'flex-1 rounded-xl py-2.5 text-sm font-semibold transition-all cursor-pointer',
+                  'flex-1 rounded-md py-2 text-sm font-semibold transition-colors cursor-pointer',
                   scope === 'all'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-900'
+                    ? 'bg-brand-700 text-white'
+                    : 'text-[#52606d] dark:text-slate-300 hover:text-[#101820]'
                 )}
               >
                 মোট
@@ -1287,14 +1290,14 @@ export function DashboardPage() {
                 </p>
               </div>
               <div>
-                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">ব্যয়</p>
-                <p className="mt-1 text-lg sm:text-xl font-bold text-rose-600 dark:text-rose-400 tabular-nums">
+                <p className="text-xs font-medium text-[#52606d] dark:text-slate-400">ব্যয়</p>
+                <p className="mt-1 text-lg sm:text-xl font-bold text-rose-700 dark:text-rose-400 tabular-nums">
                   <MoneyText amount={totalExpNum} symbol="" />
                 </p>
               </div>
               <div>
-                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">অবশিষ্ট</p>
-                <p className="mt-1 text-lg sm:text-xl font-bold text-blue-600 dark:text-blue-400 tabular-nums">
+                <p className="text-xs font-medium text-[#52606d] dark:text-slate-400">অবশিষ্ট</p>
+                <p className="mt-1 text-lg sm:text-xl font-bold text-brand-700 dark:text-brand-300 tabular-nums">
                   <MoneyText amount={netBalanceNum} symbol="" />
                 </p>
               </div>
@@ -1342,17 +1345,17 @@ export function DashboardPage() {
       {/* ==================== FLOATING ACTION BUTTON (+ নতুন) & TIP ==================== */}
       <div className="fixed bottom-6 right-6 z-30 flex items-end gap-4">
         {showOnboardingTip && (
-          <div className="hidden sm:block max-w-[260px] rounded-2xl bg-blue-600 text-white p-4 shadow-xl shadow-blue-600/25 relative">
+          <div className="hidden sm:block max-w-[260px] rounded-xl bg-brand-800 text-white p-4 shadow-lg relative">
             <button
               type="button"
               onClick={dismissTip}
-              className="absolute top-2 right-2 rounded-full p-1 text-blue-200 hover:bg-white/15 hover:text-white cursor-pointer"
+              className="absolute top-2 right-2 rounded-full p-1 text-brand-200 hover:bg-white/15 hover:text-white cursor-pointer"
               aria-label="Dismiss tip"
             >
               <X className="h-3.5 w-3.5" />
             </button>
             <p className="text-sm font-bold leading-snug pr-5">দারুণ! প্রথম হিসাব হয়ে গেছে</p>
-            <p className="mt-1 text-xs text-blue-100">আজকের আরেকটা আয় বা খরচ লিখে ফেলুন</p>
+            <p className="mt-1 text-xs text-brand-100">আজকের আরেকটা আয় বা খরচ লিখে ফেলুন</p>
             <div className="mt-3 flex items-center justify-between gap-3">
               <div className="flex items-center gap-1.5">
                 {[0, 1, 2, 3].map((i) => (
@@ -1365,7 +1368,7 @@ export function DashboardPage() {
                   />
                 ))}
               </div>
-              <span className="text-[11px] font-medium text-blue-100">
+              <span className="text-[11px] font-medium text-brand-100">
                 ৪টার মধ্যে {formatDigits(txTotalCount, numeralStyle)}টা
               </span>
             </div>
@@ -1375,7 +1378,7 @@ export function DashboardPage() {
         <button
           type="button"
           onClick={() => openCreateModal('expense')}
-          className="inline-flex items-center gap-2 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white px-6 py-3.5 text-base font-bold shadow-xl shadow-blue-600/30 transition-all cursor-pointer"
+          className="inline-flex items-center gap-2 rounded-full bg-brand-700 hover:bg-brand-800 active:scale-[0.98] text-white px-6 py-3.5 text-base font-bold shadow-lg transition-all cursor-pointer"
         >
           <Plus className="h-5 w-5 stroke-[2.5]" />
           <span>{locale === 'bn' ? 'নতুন' : 'New'}</span>
@@ -1414,7 +1417,7 @@ export function DashboardPage() {
                     className={cn(
                       'rounded-full p-2 transition-colors cursor-pointer',
                       modalMenuOpen
-                        ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30'
+                        ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30'
                         : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                     )}
                     title="আরও অপশন"
@@ -1448,7 +1451,7 @@ export function DashboardPage() {
                               type="checkbox"
                               checked={quickEntryMode}
                               onChange={(e) => setQuickEntryMode(e.target.checked)}
-                              className="h-4 w-4 rounded accent-blue-600 cursor-pointer"
+                              className="h-4 w-4 rounded accent-brand-700 cursor-pointer"
                             />
                           </label>
                           <label className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
@@ -1470,7 +1473,7 @@ export function DashboardPage() {
                                   setRecurringEnabled(false);
                                 }
                               }}
-                              className="h-4 w-4 rounded accent-blue-600 cursor-pointer"
+                              className="h-4 w-4 rounded accent-brand-700 cursor-pointer"
                             />
                           </label>
                           <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
@@ -1482,7 +1485,7 @@ export function DashboardPage() {
                           type="checkbox"
                           checked={showModalExtras}
                           onChange={(e) => setShowModalExtras(e.target.checked)}
-                          className="h-4 w-4 rounded accent-blue-600 cursor-pointer"
+                          className="h-4 w-4 rounded accent-brand-700 cursor-pointer"
                         />
                       </label>
                     </div>
@@ -1568,14 +1571,14 @@ export function DashboardPage() {
               </div>
 
               {/* Row 2: Amount box with calculator support (e.g. 20+20, ৫০×২) + inline Receipt button */}
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3 flex items-center justify-between gap-3 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20 transition-all">
+              <div className="rounded-xl border border-[#d6dbd4] dark:border-[#2c3a46] bg-white dark:bg-[#0d141a] px-4 py-3 flex items-center justify-between gap-3 focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600/20 transition-all">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <label className="block text-xs font-medium text-slate-500 dark:text-slate-400">
                       টাকার পরিমাণ লিখুন
                     </label>
                     {isCalculation(amount) && evaluateAmount(amount) !== null && (
-                      <span className="rounded-full bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 text-[11px] font-bold text-blue-600 dark:text-blue-300 tabular-nums">
+                      <span className="rounded-md bg-brand-50 dark:bg-brand-900/30 px-2 py-0.5 text-[11px] font-bold text-brand-700 dark:text-brand-300 tabular-nums">
                         = {formatDigits(evaluateAmount(amount)!, numeralStyle)}
                       </span>
                     )}
@@ -1611,7 +1614,7 @@ export function DashboardPage() {
                   className={cn(
                     'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors cursor-pointer',
                     receiptFile || (editingTx?.receipt_url && !removeReceipt)
-                      ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300'
+                      ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300'
                       : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
                   )}
                   title="রসিদের ছবি বা PDF যোগ করুন"
@@ -1623,7 +1626,7 @@ export function DashboardPage() {
 
               {/* Attached receipt status chip */}
               {receiptFile && (
-                <div className="flex items-center justify-between rounded-xl bg-blue-50 dark:bg-blue-900/20 px-3 py-1.5 text-xs text-blue-700 dark:text-blue-300">
+                <div className="flex items-center justify-between rounded-lg bg-brand-50 dark:bg-brand-900/20 px-3 py-1.5 text-xs text-brand-800 dark:text-brand-300">
                   <span className="truncate font-medium">রসিদ: {receiptFile.name}</span>
                   <button type="button" onClick={() => setReceiptFile(null)} className="text-rose-600 hover:underline ml-2 shrink-0 cursor-pointer">
                     সরান
@@ -1635,7 +1638,7 @@ export function DashboardPage() {
                   <button
                     type="button"
                     onClick={() => setPreviewReceiptUrl(editingTx.receipt_url!)}
-                    className="text-blue-600 hover:underline font-medium cursor-pointer"
+                    className="text-brand-700 hover:underline font-medium cursor-pointer"
                   >
                     বর্তমান রসিদ দেখুন
                   </button>
@@ -1650,7 +1653,7 @@ export function DashboardPage() {
               )}
 
               {/* Row 3: Description textarea with Receipt icon */}
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3.5 flex items-start gap-2.5 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20 transition-all">
+              <div className="rounded-xl border border-[#d6dbd4] dark:border-[#2c3a46] bg-white dark:bg-[#0d141a] p-3.5 flex items-start gap-2.5 focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600/20 transition-all">
                 <ReceiptText className="h-5 w-5 text-slate-400 mt-0.5 shrink-0" />
                 <div className="flex-1 min-w-0">
                   <textarea
@@ -1667,7 +1670,7 @@ export function DashboardPage() {
                         setCategoryId(String(suggestedCategory.id));
                         setSuggestedCategory(null);
                       }}
-                      className="mt-1 inline-flex items-center gap-1 rounded-full bg-blue-50 dark:bg-blue-900/30 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300 cursor-pointer"
+                      className="mt-1 inline-flex items-center gap-1 rounded-md bg-brand-50 dark:bg-brand-900/30 px-2.5 py-0.5 text-xs font-medium text-brand-800 dark:text-brand-300 cursor-pointer"
                     >
                       প্রস্তাবিত: {suggestedCategory.name_bn || suggestedCategory.name}
                     </button>
@@ -1737,11 +1740,11 @@ export function DashboardPage() {
                 </div>
               )}
 
-              {/* Full-width Royal Blue CTA */}
+              {/* Full-width primary CTA */}
               <button
                 type="submit"
                 disabled={saveMutation.isPending}
-                className="w-full h-12 rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-base font-bold shadow-lg shadow-blue-600/25 transition-colors cursor-pointer"
+                className="w-full h-12 rounded-xl bg-brand-700 hover:bg-brand-800 disabled:opacity-60 text-white text-base font-bold transition-colors cursor-pointer"
               >
                 {saveMutation.isPending
                   ? 'সংরক্ষণ হচ্ছে...'
@@ -1855,9 +1858,9 @@ export function DashboardPage() {
                 href={previewReceiptUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-sm font-medium text-blue-600 hover:underline"
+                className="text-sm font-medium text-brand-700 hover:underline"
               >
-                নতুন ট্যাবে খুলুন →
+                নতুন ট্যাবে খুলুন
               </a>
             </div>
           </div>

@@ -3,6 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
+  /* Unified Jamdani Teal brand ramp */
   --color-brand-50: #f0fdfa;
   --color-brand-100: #ccfbf1;
   --color-brand-200: #99f6e4;
@@ -11,6 +12,16 @@
   --color-brand-700: #0f766e;
   --color-brand-800: #115e59;
   --color-brand-900: #134e4a;
+
+  /* Khata paper-ledger neutrals */
+  --color-paper: #f6f7f5;
+  --color-paper-dark: #0b1116;
+  --color-sheet: #ffffff;
+  --color-sheet-dark: #121a21;
+  --color-rule: #e2e6e0;
+  --color-rule-dark: #24303a;
+  --color-ink: #101820;
+  --color-ink-muted: #52606d;
 }
 
 :root {
@@ -19,11 +30,16 @@
 
 body {
   font-family: var(--app-font);
-  background-color: #f4f6fa;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  line-height: 1.55;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
 }
 
 .dark body {
-  background-color: #020617;
+  background-color: var(--color-paper-dark);
+  color: #edf2f7;
 }
 
 .font-hind {
@@ -38,17 +54,33 @@ body {
   --app-font: "Inter", "Hind Siliguri", system-ui, sans-serif;
 }
 
+/* Crisp ledger baseline rule pattern for auth backdrop */
+.ledger-grid {
+  background-image: linear-gradient(to bottom, transparent calc(100% - 1px), rgba(15, 118, 110, 0.08) 1px);
+  background-size: 100% 36px;
+}
+.dark .ledger-grid {
+  background-image: linear-gradient(to bottom, transparent calc(100% - 1px), rgba(45, 212, 191, 0.06) 1px);
+  background-size: 100% 36px;
+}
+
+/* Consistent keyboard focus ring */
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--color-brand-600);
+  outline-offset: 2px;
+}
+
 /* Smooth subtle scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-thumb {
-  background-color: rgba(148, 163, 184, 0.45);
+  background-color: rgba(82, 96, 109, 0.32);
   border-radius: 9999px;
 }
 .dark ::-webkit-scrollbar-thumb {
-  background-color: rgba(71, 85, 105, 0.65);
+  background-color: rgba(148, 163, 184, 0.35);
 }
 
 @keyframes shake {
@@ -58,4 +90,13 @@ body {
 }
 .animate-shake {
   animation: shake 0.35s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

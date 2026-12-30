@@ -8,16 +8,36 @@ import { useUiStore } from '@/stores/uiStore';
 
 function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-brand-50 via-slate-50 to-emerald-50 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900 p-4">
-      <div className="w-full max-w-md">
-        <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-600 text-white text-2xl font-bold shadow-md">
-            ৳
+    <div className="min-h-screen flex items-center justify-center bg-[#f6f7f5] dark:bg-[#0b1116] ledger-grid p-4 sm:p-8">
+      <div className="w-full max-w-[920px] grid grid-cols-1 md:grid-cols-[1fr_420px] gap-8 md:gap-12 items-center">
+        {/* Left editorial ledger identity */}
+        <div className="text-center md:text-left space-y-4">
+          <div className="inline-flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-brand-700 text-white text-2xl font-bold">
+              ৳
+            </div>
+            <div className="text-left">
+              <p className="text-lg font-bold text-[#101820] dark:text-white leading-tight">টাকাকথা</p>
+              <p className="text-xs text-[#52606d] dark:text-slate-400">প্রতিদিনের হিসাব খাতা</p>
+            </div>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{title}</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>
+          <h1 className="text-3xl sm:text-4xl font-bold text-[#101820] dark:text-white tracking-[-0.02em] leading-[1.2] max-w-md mx-auto md:mx-0">
+            {title}
+          </h1>
+          <p className="text-[15px] text-[#52606d] dark:text-slate-400 leading-relaxed max-w-sm mx-auto md:mx-0">
+            {subtitle}
+          </p>
+          <div className="hidden md:flex items-center gap-5 pt-4 border-t border-[#e2e6e0] dark:border-[#24303a] text-xs font-medium text-[#52606d] dark:text-slate-400">
+            <span>আয় ও ব্যয়</span>
+            <span className="h-3 w-px bg-[#d6dbd4] dark:bg-[#2c3a46]" />
+            <span>বাকি ও পাওনা</span>
+            <span className="h-3 w-px bg-[#d6dbd4] dark:bg-[#2c3a46]" />
+            <span>অফলাইনেও চলে</span>
+          </div>
         </div>
-        <Card className="p-6 shadow-xl">{children}</Card>
+
+        {/* Right clean form sheet */}
+        <Card className="p-6 sm:p-7 border-[#d6dbd4] dark:border-[#24303a]">{children}</Card>
       </div>
     </div>
   );

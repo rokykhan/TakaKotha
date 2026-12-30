@@ -85,10 +85,10 @@ export function AppShell() {
 
   const APPBAR_STYLES: Record<typeof appbarTheme, { bar: string; text: string; muted: string; icon: string }> = {
     default: {
-      bar: 'bg-white/95 dark:bg-slate-900/95 border-slate-200/70 dark:border-slate-800',
-      text: 'text-slate-900 dark:text-white',
-      muted: 'text-slate-500 dark:text-slate-400',
-      icon: 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
+      bar: 'bg-white/95 dark:bg-[#121a21]/95 border-[#e2e6e0] dark:border-[#24303a]',
+      text: 'text-[#101820] dark:text-white',
+      muted: 'text-[#52606d] dark:text-slate-400',
+      icon: 'text-slate-700 hover:bg-[#eef1ec] dark:text-slate-300 dark:hover:bg-[#1d2832]',
     },
     blue: {
       bar: 'bg-blue-600 border-blue-700/60',
@@ -191,21 +191,21 @@ export function AppShell() {
   const sidebarContent = (isMobile = false) => (
     <div className="flex h-full flex-col">
       {/* Brand */}
-      <div className="flex h-16 items-center justify-between px-4 border-b border-slate-100 dark:border-slate-800/80">
+      <div className="flex h-16 items-center justify-between px-4 border-b border-[#e2e6e0] dark:border-[#24303a]">
         <Link
           to="/"
           onClick={() => isMobile && setMobileMenuOpen(false)}
           className="flex items-center gap-2.5 overflow-hidden"
         >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white font-bold text-lg shadow-sm">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-700 text-white font-bold text-lg">
             ৳
           </div>
           {(!sidebarCollapsed || isMobile) && (
             <div className="truncate">
-              <p className="text-base font-bold text-slate-900 dark:text-white leading-tight">
+              <p className="text-base font-bold text-[#101820] dark:text-white leading-tight">
                 {t('appName')}
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              <p className="text-[11px] text-[#52606d] dark:text-slate-400 truncate">
                 {t('appTagline')}
               </p>
             </div>
@@ -242,10 +242,10 @@ export function AppShell() {
             title={sidebarCollapsed && !isMobile ? t(labelKey) : undefined}
             className={({ isActive }) =>
               cn(
-                'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
+                'relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                 isActive
-                  ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-100',
+                  ? 'bg-brand-50 text-brand-800 dark:bg-brand-900/30 dark:text-brand-200 before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-r before:bg-brand-700 dark:before:bg-brand-400'
+                  : 'text-[#52606d] hover:bg-[#eef1ec] hover:text-[#101820] dark:text-slate-400 dark:hover:bg-[#1a252e] dark:hover:text-slate-100',
                 sidebarCollapsed && !isMobile && 'justify-center px-2'
               )
             }
@@ -257,7 +257,7 @@ export function AppShell() {
       </nav>
 
       {/* Live Support + Logout */}
-      <div className="border-t border-slate-100 dark:border-slate-800/80 p-3 space-y-1">
+      <div className="border-t border-[#e2e6e0] dark:border-[#24303a] p-3 space-y-1">
         <button
           type="button"
           onClick={() => {
@@ -266,13 +266,13 @@ export function AppShell() {
           }}
           title={sidebarCollapsed && !isMobile ? 'লাইভ সাপোর্ট (Qora)' : undefined}
           className={cn(
-            'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-200 dark:hover:bg-blue-900/20 dark:hover:text-blue-300 transition-colors cursor-pointer',
+            'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-brand-50 hover:text-brand-800 dark:text-slate-200 dark:hover:bg-brand-900/20 dark:hover:text-brand-300 transition-colors cursor-pointer',
             sidebarCollapsed && !isMobile && 'justify-center px-2'
           )}
         >
           <span className="relative shrink-0">
-            <MessageCircle className="h-4.5 w-4.5 text-blue-600 dark:text-blue-400" />
-            <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-rose-500 ring-1 ring-white dark:ring-slate-900" />
+            <MessageCircle className="h-4.5 w-4.5 text-brand-700 dark:text-brand-400" />
+            <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-rose-600 ring-1 ring-white dark:ring-[#121a21]" />
           </span>
           {(!sidebarCollapsed || isMobile) && (
             <span className="flex items-center gap-2 truncate">
@@ -297,13 +297,13 @@ export function AppShell() {
   );
 
   return (
-    <div className="min-h-screen bg-[#f4f6fa] dark:bg-slate-950 flex">
+    <div className="min-h-screen bg-[#f6f7f5] dark:bg-[#0b1116] flex">
       <PinLockOverlay />
 
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          'hidden lg:block sticky top-0 h-screen shrink-0 border-r border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 transition-all duration-200',
+          'hidden lg:block sticky top-0 h-screen shrink-0 border-r border-[#e2e6e0] dark:border-[#24303a] bg-white dark:bg-[#121a21] transition-all duration-200',
           sidebarCollapsed ? 'w-[72px]' : 'w-64'
         )}
       >
@@ -317,7 +317,7 @@ export function AppShell() {
             className="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px]"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-white dark:bg-slate-900 shadow-2xl">
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-white dark:bg-[#121a21] shadow-2xl">
             {sidebarContent(true)}
           </aside>
         </div>
@@ -325,8 +325,8 @@ export function AppShell() {
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Global Top Bar — matched to airy reference layout + custom appbar theme */}
-        <header className={cn('sticky top-0 z-30 h-[72px] border-b backdrop-blur px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 transition-colors', barStyle.bar)}>
+        {/* Global Top Bar */}
+        <header className={cn('sticky top-0 z-30 h-16 border-b backdrop-blur px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 transition-colors', barStyle.bar)}>
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -389,7 +389,7 @@ export function AppShell() {
               className={cn(
                 'rounded-full p-2 transition-colors cursor-pointer',
                 privacyMode && !isColoredBar
-                  ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300'
+                  ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300'
                   : barStyle.icon
               )}
               title={privacyMode ? t('common.privacyShow') : t('common.privacyHide')}
