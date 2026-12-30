@@ -225,36 +225,69 @@ export function DuesPage() {
         <ErrorState onRetry={() => void duesQuery.refetch()} />
       ) : (
         <div className="space-y-6">
-          {/* Summary cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Card className="p-5">
-              <div className="flex items-center justify-between text-sm text-slate-500 dark:text-slate-400">
-                <span>মোট পাবো</span>
-                <ArrowDownLeft className="h-5 w-5 text-emerald-500" />
+          {/* Signature Taka-Note Net Dues Hero Banner */}
+          {(() => {
+            const recTotal = Number(summary?.receivable_total ?? 0);
+            const payTotal = Number(summary?.payable_total ?? 0);
+            const sumTotal = recTotal + payTotal;
+            const recPct = sumTotal > 0 ? Math.round((recTotal / sumTotal) * 100) : 50;
+            const payPct = sumTotal > 0 ? 100 - recPct : 50;
+            return (
+              <div className="relative overflow-hidden rounded-2xl taka-guilloche text-white p-6 shadow-xl shadow-[#06352e]/15">
+                <span aria-hidden="true" className="pointer-events-none select-none absolute -bottom-10 -right-4 text-[180px] font-bold leading-none text-white/[0.04]">৳</span>
+                <div className="relative z-10 grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-6 items-center">
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-medium text-emerald-200/85">নিট অবস্থা (পাবো বিয়োগ দিবো)</span>
+                      {Number(summary?.open_count ?? 0) > 0 && (
+                        <span className="rounded-full bg-brass-400/20 border border-brass-300/35 px-2.5 py-0.5 text-[11px] font-semibold text-brass-300">
+                          {summary?.open_count}টি খোলা হিসাব
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-3xl sm:text-4xl font-bold tabular-nums tracking-[-0.025em]">
+                      <MoneyText amount={summary?.net_total ?? 0} symbol={currencySymbol} signed />
+                    </p>
+                    {sumTotal > 0 && (
+                      <div className="pt-2 max-w-md space-y-1.5">
+                        <div className="flex h-2 w-full overflow-hidden rounded-full bg-black/25">
+                          <div className="bg-emerald-400 transition-all" style={{ width: `${recPct}%` }} />
+                          <div className="bg-rose-400 transition-all" style={{ width: `${payPct}%` }} />
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-emerald-100/80 tabular-nums">
+                          <span>পাবো {recPct}%</span>
+                          <span>দিবো {payPct}%</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-xl bg-white/[0.09] border border-white/12 p-4">
+                      <div className="flex items-center justify-between text-xs text-emerald-200/90">
+                        <span>মোট পাবো</span>
+                        <ArrowDownLeft className="h-4 w-4 text-emerald-300" />
+                      </div>
+                      <p className="mt-1.5 text-xl sm:text-2xl font-bold tabular-nums text-emerald-200">
+                        <MoneyText amount={summary?.receivable_total ?? 0} symbol={currencySymbol} />
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-white/[0.09] border border-white/12 p-4">
+                      <div className="flex items-center justify-between text-xs text-rose-200/90">
+                        <span>মোট দিবো</span>
+                        <ArrowUpRight className="h-4 w-4 text-rose-300" />
+                      </div>
+                      <p className="mt-1.5 text-xl sm:text-2xl font-bold tabular-nums text-rose-200">
+                        <MoneyText amount={summary?.payable_total ?? 0} symbol={currencySymbol} />
+                      </p>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <p className="mt-2 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-                <MoneyText amount={summary?.receivable_total ?? 0} symbol={currencySymbol} />
-              </p>
-            </Card>
-            <Card className="p-5">
-              <div className="flex items-center justify-between text-sm text-slate-500 dark:text-slate-400">
-                <span>মোট দিবো</span>
-                <ArrowUpRight className="h-5 w-5 text-rose-500" />
-              </div>
-              <p className="mt-2 text-2xl font-bold text-rose-600 dark:text-rose-400">
-                <MoneyText amount={summary?.payable_total ?? 0} symbol={currencySymbol} />
-              </p>
-            </Card>
-            <Card className="p-5">
-              <div className="text-sm text-slate-500 dark:text-slate-400">নিট অবস্থা (মোট)</div>
-              <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">
-                <MoneyText amount={summary?.net_total ?? 0} symbol={currencySymbol} signed />
-              </p>
-            </Card>
-          </div>
+            );
+          })()}
 
           {/* Tabs */}
-          <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+          <div className="inline-flex items-center gap-1 rounded-xl bg-white dark:bg-[#101918] border border-[#e1e4dc] dark:border-[#20302e] p-1 sheet-elevated">
             {[
               { id: 'all', label: t('dues.all') },
               { id: 'receivable', label: t('dues.receivable') },
@@ -268,10 +301,10 @@ export function DuesPage() {
                   setPage(1);
                 }}
                 className={cn(
-                  'rounded-xl px-4 py-1.5 text-sm font-semibold transition-colors cursor-pointer',
+                  'rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors cursor-pointer',
                   tab === tb.id
-                    ? 'bg-brand-600 text-white'
-                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
+                    ? 'bg-[#06352e] text-brass-300'
+                    : 'text-[#52635e] hover:text-[#0f1c19] dark:text-slate-400 dark:hover:text-slate-100'
                 )}
               >
                 {tb.label}
@@ -291,45 +324,79 @@ export function DuesPage() {
             />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {dues.map((due) => (
-                <Card key={due.id} className="p-5 flex flex-col gap-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-semibold text-slate-900 dark:text-slate-100">
-                          {due.person?.name}
-                        </h3>
-                        <Badge tone={due.direction === 'receivable' ? 'emerald' : 'rose'}>
-                          {due.direction === 'receivable' ? 'পাবো' : 'দিবো'}
-                        </Badge>
-                        {due.status === 'settled' && <Badge tone="slate">পরিশোধিত</Badge>}
-                        {due.status === 'partial' && <Badge tone="amber">আংশিক</Badge>}
+              {dues.map((due) => {
+                const isRec = due.direction === 'receivable';
+                const totalAmt = Number(due.amount || 0);
+                const settledAmt = Number(due.settled_amount || 0);
+                const paidPct = totalAmt > 0 ? Math.min(100, Math.round((settledAmt / totalAmt) * 100)) : 0;
+                const initial = (due.person?.name || '?').trim().charAt(0).toUpperCase();
+                return (
+                <Card
+                  key={due.id}
+                  className="p-5 flex flex-col gap-3.5 rounded-2xl border-[#e1e4dc] dark:border-[#20302e] sheet-elevated"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={cn(
+                          'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-base font-bold',
+                          isRec
+                            ? 'bg-[#e3f5ea] dark:bg-emerald-900/45 text-emerald-800 dark:text-emerald-200'
+                            : 'bg-[#fce9e9] dark:bg-rose-900/45 text-rose-800 dark:text-rose-200'
+                        )}
+                      >
+                        {initial}
                       </div>
-                      {due.person?.phone && (
-                        <p className="text-xs text-slate-500 mt-0.5">{due.person.phone}</p>
-                      )}
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <h3 className="font-bold text-[#0f1c19] dark:text-slate-100 truncate">
+                            {due.person?.name}
+                          </h3>
+                          <Badge tone={isRec ? 'emerald' : 'rose'}>
+                            {isRec ? 'পাবো' : 'দিবো'}
+                          </Badge>
+                          {due.status === 'settled' && <Badge tone="slate">পরিশোধিত</Badge>}
+                          {due.status === 'partial' && <Badge tone="amber">আংশিক</Badge>}
+                        </div>
+                        {due.person?.phone && (
+                          <p className="text-xs text-[#52635e] dark:text-slate-400 mt-0.5 tabular-nums">{due.person.phone}</p>
+                        )}
+                      </div>
                     </div>
-                    <div className="text-right">
+                    <div className="text-right shrink-0">
                       <p
                         className={cn(
-                          'text-lg font-bold',
-                          due.direction === 'receivable'
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-rose-600 dark:text-rose-400'
+                          'text-xl font-bold tabular-nums',
+                          isRec
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-rose-700 dark:text-rose-400'
                         )}
                       >
                         <MoneyText amount={due.remaining_amount} symbol={currencySymbol} />
                       </p>
-                      <p className="text-xs text-slate-400">
+                      <p className="text-[11px] text-[#52635e] dark:text-slate-400 tabular-nums">
                         মোট: <MoneyText amount={due.amount} symbol={currencySymbol} />
                       </p>
                     </div>
                   </div>
-                  {due.note && <p className="text-sm text-slate-600 dark:text-slate-300">{due.note}</p>}
-                  <div className="flex items-center justify-between text-xs text-slate-500 pt-1 border-t border-slate-100 dark:border-slate-800">
+                  {due.note && <p className="text-sm text-[#3d4f4a] dark:text-slate-300 bg-[#f7f8f4] dark:bg-[#14201e] rounded-lg px-3 py-2">{due.note}</p>}
+                  {totalAmt > 0 && settledAmt > 0 && (
+                    <div className="space-y-1">
+                      <div className="h-1.5 w-full rounded-full bg-[#edf0ea] dark:bg-[#1d2b29] overflow-hidden">
+                        <div
+                          className={cn('h-full rounded-full transition-all', isRec ? 'bg-emerald-600' : 'bg-rose-600')}
+                          style={{ width: `${paidPct}%` }}
+                        />
+                      </div>
+                      <p className="text-[11px] text-[#52635e] dark:text-slate-400 tabular-nums">
+                        পরিশোধিত: <MoneyText amount={settledAmt} symbol={currencySymbol} /> ({paidPct}%)
+                      </p>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between text-xs text-[#52635e] dark:text-slate-400 pt-2 border-t border-[#edf0ea] dark:border-[#1d2b29]">
                     <span>
                       তারিখ: {formatDateDisplay(due.occurred_at, locale)}
-                      {due.due_date ? ` • শেষ সময়: ${formatDateDisplay(due.due_date, locale)}` : ''}
+                      {due.due_date ? `, শেষ সময়: ${formatDateDisplay(due.due_date, locale)}` : ''}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -373,14 +440,15 @@ export function DuesPage() {
                     <button
                       type="button"
                       onClick={() => setDeleteTarget(due)}
-                      className="ml-auto rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/30"
+                      className="ml-auto rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/30 cursor-pointer"
                       aria-label="Delete due"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
                 </Card>
-              ))}
+                );
+              })}
             </div>
           )}
           <Pagination meta={duesQuery.data?.meta} onPageChange={setPage} />

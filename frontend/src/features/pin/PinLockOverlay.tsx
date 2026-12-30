@@ -59,9 +59,9 @@ export function PinLockOverlay() {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-4">
-      <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-7 text-center shadow-2xl">
-        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center taka-guilloche p-4">
+      <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#101918] border border-white/15 p-7 text-center shadow-2xl">
+        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#06352e] text-brass-400 shadow-md">
           <Lock className="h-7 w-7" />
         </div>
         <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">{t('pin.lockedTitle')}</h2>

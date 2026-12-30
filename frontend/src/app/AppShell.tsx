@@ -42,23 +42,40 @@ import { OfflineBanner } from '@/features/offline/OfflineBanner';
 import { useOffline } from '@/features/offline/OfflineProvider';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 
-const NAV_ITEMS = [
-  { to: '/', labelKey: 'nav.home', icon: Home, end: true },
-  { to: '/dues', labelKey: 'nav.dues', icon: ArrowLeftRight },
-  { to: '/tools', labelKey: 'nav.tools', icon: Sparkles },
-  { to: '/budget', labelKey: 'nav.budget', icon: PieChart },
-  { to: '/savings', labelKey: 'nav.savings', icon: PiggyBank },
-  { to: '/tasks', labelKey: 'nav.tasks', icon: CheckSquare },
-  { to: '/wallets', labelKey: 'nav.wallets', icon: Wallet },
-  { to: '/notes', labelKey: 'nav.notes', icon: StickyNote },
-  { to: '/report', labelKey: 'nav.report', icon: FileText },
-  { to: '/report/settings', labelKey: 'nav.reportSettings', icon: SlidersHorizontal },
-  { to: '/profile', labelKey: 'nav.profile', icon: Users },
-  { to: '/pin', labelKey: 'nav.pin', icon: Lock },
-  { to: '/family', labelKey: 'nav.family', icon: UsersRound },
-  { to: '/premium', labelKey: 'nav.premium', icon: Crown },
-  { to: '/settings', labelKey: 'nav.settings', icon: Settings },
+const NAV_GROUPS = [
+  {
+    label: 'দৈনন্দিন',
+    items: [
+      { to: '/', labelKey: 'nav.home', icon: Home, end: true },
+      { to: '/dues', labelKey: 'nav.dues', icon: ArrowLeftRight },
+      { to: '/wallets', labelKey: 'nav.wallets', icon: Wallet },
+      { to: '/tools', labelKey: 'nav.tools', icon: Sparkles },
+    ],
+  },
+  {
+    label: 'পরিকল্পনা ও রিপোর্ট',
+    items: [
+      { to: '/budget', labelKey: 'nav.budget', icon: PieChart },
+      { to: '/savings', labelKey: 'nav.savings', icon: PiggyBank },
+      { to: '/tasks', labelKey: 'nav.tasks', icon: CheckSquare },
+      { to: '/notes', labelKey: 'nav.notes', icon: StickyNote },
+      { to: '/report', labelKey: 'nav.report', icon: FileText },
+      { to: '/report/settings', labelKey: 'nav.reportSettings', icon: SlidersHorizontal },
+    ],
+  },
+  {
+    label: 'অ্যাকাউন্ট',
+    items: [
+      { to: '/profile', labelKey: 'nav.profile', icon: Users },
+      { to: '/family', labelKey: 'nav.family', icon: UsersRound },
+      { to: '/pin', labelKey: 'nav.pin', icon: Lock },
+      { to: '/premium', labelKey: 'nav.premium', icon: Crown },
+      { to: '/settings', labelKey: 'nav.settings', icon: Settings },
+    ],
+  },
 ];
+
+const NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
 
 export function AppShell() {
   const { t } = useTranslation();
@@ -85,10 +102,10 @@ export function AppShell() {
 
   const APPBAR_STYLES: Record<typeof appbarTheme, { bar: string; text: string; muted: string; icon: string }> = {
     default: {
-      bar: 'bg-white/95 dark:bg-[#121a21]/95 border-[#e2e6e0] dark:border-[#24303a]',
-      text: 'text-[#101820] dark:text-white',
-      muted: 'text-[#52606d] dark:text-slate-400',
-      icon: 'text-slate-700 hover:bg-[#eef1ec] dark:text-slate-300 dark:hover:bg-[#1d2832]',
+      bar: 'bg-white/95 dark:bg-[#101918]/95 border-[#e1e4dc] dark:border-[#20302e]',
+      text: 'text-[#0f1c19] dark:text-white',
+      muted: 'text-[#52635e] dark:text-slate-400',
+      icon: 'text-[#31423d] hover:bg-[#edf0ea] dark:text-slate-300 dark:hover:bg-[#1b2927]',
     },
     blue: {
       bar: 'bg-blue-600 border-blue-700/60',
@@ -189,23 +206,23 @@ export function AppShell() {
   };
 
   const sidebarContent = (isMobile = false) => (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col bg-[#062e29] text-emerald-50">
       {/* Brand */}
-      <div className="flex h-16 items-center justify-between px-4 border-b border-[#e2e6e0] dark:border-[#24303a]">
+      <div className="flex h-16 items-center justify-between px-4 border-b border-white/10">
         <Link
           to="/"
           onClick={() => isMobile && setMobileMenuOpen(false)}
-          className="flex items-center gap-2.5 overflow-hidden"
+          className="flex items-center gap-3 overflow-hidden"
         >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-700 text-white font-bold text-lg">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brass-400 text-[#06352e] font-bold text-lg shadow-sm">
             ৳
           </div>
           {(!sidebarCollapsed || isMobile) && (
             <div className="truncate">
-              <p className="text-base font-bold text-[#101820] dark:text-white leading-tight">
+              <p className="text-base font-bold text-white leading-tight tracking-tight">
                 {t('appName')}
               </p>
-              <p className="text-[11px] text-[#52606d] dark:text-slate-400 truncate">
+              <p className="text-[11px] text-emerald-200/75 truncate">
                 {t('appTagline')}
               </p>
             </div>
@@ -215,7 +232,7 @@ export function AppShell() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(false)}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="rounded-lg p-1.5 text-emerald-200 hover:bg-white/10"
           >
             <X className="h-5 w-5" />
           </button>
@@ -223,7 +240,7 @@ export function AppShell() {
           <button
             type="button"
             onClick={toggleSidebar}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer"
+            className="rounded-lg p-1.5 text-emerald-200/75 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
             title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
             {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
@@ -231,33 +248,42 @@ export function AppShell() {
         )}
       </div>
 
-      {/* Nav links */}
-      <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-0.5">
-        {NAV_ITEMS.map(({ to, labelKey, icon: Icon, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            onClick={() => isMobile && setMobileMenuOpen(false)}
-            title={sidebarCollapsed && !isMobile ? t(labelKey) : undefined}
-            className={({ isActive }) =>
-              cn(
-                'relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                isActive
-                  ? 'bg-brand-50 text-brand-800 dark:bg-brand-900/30 dark:text-brand-200 before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-r before:bg-brand-700 dark:before:bg-brand-400'
-                  : 'text-[#52606d] hover:bg-[#eef1ec] hover:text-[#101820] dark:text-slate-400 dark:hover:bg-[#1a252e] dark:hover:text-slate-100',
-                sidebarCollapsed && !isMobile && 'justify-center px-2'
-              )
-            }
-          >
-            <Icon className="h-4.5 w-4.5 shrink-0" />
-            {(!sidebarCollapsed || isMobile) && <span className="truncate">{t(labelKey)}</span>}
-          </NavLink>
+      {/* Grouped Nav links */}
+      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.label} className="space-y-1">
+            {(!sidebarCollapsed || isMobile) && (
+              <p className="px-3 pb-1 text-[11px] font-medium text-emerald-300/60">
+                {group.label}
+              </p>
+            )}
+            {group.items.map(({ to, labelKey, icon: Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                onClick={() => isMobile && setMobileMenuOpen(false)}
+                title={sidebarCollapsed && !isMobile ? t(labelKey) : undefined}
+                className={({ isActive }) =>
+                  cn(
+                    'relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
+                    isActive
+                      ? 'bg-white/[0.12] text-white before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-r before:bg-brass-400'
+                      : 'text-emerald-100/75 hover:bg-white/[0.06] hover:text-white',
+                    sidebarCollapsed && !isMobile && 'justify-center px-2'
+                  )
+                }
+              >
+                <Icon className="h-[18px] w-[18px] shrink-0" />
+                {(!sidebarCollapsed || isMobile) && <span className="truncate">{t(labelKey)}</span>}
+              </NavLink>
+            ))}
+          </div>
         ))}
       </nav>
 
       {/* Live Support + Logout */}
-      <div className="border-t border-[#e2e6e0] dark:border-[#24303a] p-3 space-y-1">
+      <div className="border-t border-white/10 p-3 space-y-1">
         <button
           type="button"
           onClick={() => {
@@ -266,18 +292,17 @@ export function AppShell() {
           }}
           title={sidebarCollapsed && !isMobile ? 'লাইভ সাপোর্ট (Qora)' : undefined}
           className={cn(
-            'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-brand-50 hover:text-brand-800 dark:text-slate-200 dark:hover:bg-brand-900/20 dark:hover:text-brand-300 transition-colors cursor-pointer',
+            'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-emerald-100/85 hover:bg-white/[0.08] hover:text-white transition-colors cursor-pointer',
             sidebarCollapsed && !isMobile && 'justify-center px-2'
           )}
         >
           <span className="relative shrink-0">
-            <MessageCircle className="h-4.5 w-4.5 text-brand-700 dark:text-brand-400" />
-            <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-rose-600 ring-1 ring-white dark:ring-[#121a21]" />
+            <MessageCircle className="h-4.5 w-4.5 text-brass-400" />
+            <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-1 ring-[#062e29]" />
           </span>
           {(!sidebarCollapsed || isMobile) && (
             <span className="flex items-center gap-2 truncate">
               লাইভ সাপোর্ট
-              <span className="h-2 w-2 rounded-full bg-rose-500" />
             </span>
           )}
         </button>
@@ -285,7 +310,7 @@ export function AppShell() {
           type="button"
           onClick={() => void handleLogout()}
           className={cn(
-            'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30 transition-colors cursor-pointer',
+            'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-rose-300 hover:bg-rose-500/15 hover:text-rose-200 transition-colors cursor-pointer',
             sidebarCollapsed && !isMobile && 'justify-center px-2'
           )}
         >
@@ -297,13 +322,13 @@ export function AppShell() {
   );
 
   return (
-    <div className="min-h-screen bg-[#f6f7f5] dark:bg-[#0b1116] flex">
+    <div className="min-h-screen bg-[#f4f5f1] dark:bg-[#09100f] vellum-dots flex">
       <PinLockOverlay />
 
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          'hidden lg:block sticky top-0 h-screen shrink-0 border-r border-[#e2e6e0] dark:border-[#24303a] bg-white dark:bg-[#121a21] transition-all duration-200',
+          'hidden lg:block sticky top-0 h-screen shrink-0 bg-[#062e29] transition-all duration-200',
           sidebarCollapsed ? 'w-[72px]' : 'w-64'
         )}
       >
@@ -314,10 +339,10 @@ export function AppShell() {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-white dark:bg-[#121a21] shadow-2xl">
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-[#062e29] shadow-2xl">
             {sidebarContent(true)}
           </aside>
         </div>

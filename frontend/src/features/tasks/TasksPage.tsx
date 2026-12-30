@@ -101,7 +101,7 @@ export function TasksPage() {
 
       {/* Stable header row avoids layout shift noted in audit */}
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2">
+        <div className="inline-flex items-center gap-1 rounded-xl bg-white dark:bg-[#101918] border border-[#e1e4dc] dark:border-[#20302e] p-1 sheet-elevated">
           <button
             type="button"
             onClick={() => {
@@ -109,10 +109,10 @@ export function TasksPage() {
               setPage(1);
             }}
             className={cn(
-              'rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer',
+              'rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors cursor-pointer',
               tab === 'ongoing'
-                ? 'bg-brand-600 text-white'
-                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                ? 'bg-[#06352e] text-brass-300'
+                : 'text-[#52635e] hover:text-[#0f1c19] dark:text-slate-300'
             )}
           >
             {t('tasks.ongoing')} ({formatDigits(counts.ongoing, numeralStyle)})
@@ -124,10 +124,10 @@ export function TasksPage() {
               setPage(1);
             }}
             className={cn(
-              'rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer',
+              'rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors cursor-pointer',
               tab === 'completed'
-                ? 'bg-brand-600 text-white'
-                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                ? 'bg-[#06352e] text-brass-300'
+                : 'text-[#52635e] hover:text-[#0f1c19] dark:text-slate-300'
             )}
           >
             {t('tasks.completed')} ({formatDigits(counts.completed, numeralStyle)})
@@ -164,17 +164,29 @@ export function TasksPage() {
           }
         />
       ) : (
-        <div className="space-y-2.5">
+        <Card className="divide-y divide-[#edf0ea] dark:divide-[#1a2725] overflow-hidden rounded-2xl sheet-elevated border-[#e1e4dc] dark:border-[#20302e]">
           {tasks.map((task) => (
-            <Card key={task.id} className="p-4 flex items-start gap-3">
+            <div
+              key={task.id}
+              className={cn(
+                'p-4 flex items-start gap-3 border-l-[3px]',
+                task.status === 'completed'
+                  ? 'border-l-emerald-600'
+                  : task.priority === 'high'
+                    ? 'border-l-rose-600'
+                    : task.priority === 'medium'
+                      ? 'border-l-amber-500'
+                      : 'border-l-slate-300 dark:border-l-slate-700'
+              )}
+            >
               <button
                 type="button"
                 onClick={() => toggleMutation.mutate(task.id)}
-                className="mt-0.5 text-slate-400 hover:text-brand-600 cursor-pointer"
+                className="mt-0.5 text-slate-400 hover:text-brand-700 cursor-pointer"
                 aria-label="Toggle task"
               >
                 {task.status === 'completed' ? (
-                  <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                  <CheckCircle2 className="h-5 w-5 text-emerald-700" />
                 ) : (
                   <Circle className="h-5 w-5" />
                 )}
@@ -183,7 +195,7 @@ export function TasksPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <p
                     className={cn(
-                      'font-medium text-slate-900 dark:text-slate-100',
+                      'font-medium text-[#101820] dark:text-slate-100',
                       task.status === 'completed' && 'line-through text-slate-400'
                     )}
                   >
@@ -196,7 +208,7 @@ export function TasksPage() {
                   </Badge>
                 </div>
                 {task.description && (
-                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{task.description}</p>
+                  <p className="mt-1 text-sm text-[#52606d] dark:text-slate-400">{task.description}</p>
                 )}
                 {task.due_date && (
                   <p className="mt-1 text-xs text-slate-400">
@@ -207,14 +219,14 @@ export function TasksPage() {
               <button
                 type="button"
                 onClick={() => deleteMutation.mutate(task.id)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-700"
                 aria-label="Delete task"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
-            </Card>
+            </div>
           ))}
-        </div>
+        </Card>
       )}
       <Pagination meta={tasksQuery.data?.meta} onPageChange={setPage} />
 

@@ -491,7 +491,7 @@ export function PremiumPage() {
               <button
                 type="button"
                 onClick={() => setExpanded((v) => !v)}
-                className="inline-flex items-center gap-1 rounded-full bg-blue-50 dark:bg-blue-900/30 px-4 py-1.5 text-xs font-semibold text-blue-600 dark:text-blue-300 hover:bg-blue-100 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg bg-brand-50 dark:bg-brand-900/30 px-4 py-1.5 text-xs font-semibold text-brand-800 dark:text-brand-200 hover:bg-brand-100 cursor-pointer"
               >
                 {expanded ? 'কম দেখুন ▲' : 'আরও দেখুন ▼'}
               </button>
@@ -501,9 +501,9 @@ export function PremiumPage() {
           {/* Right: Trial Countdown Card + Plans Card */}
           <aside className="space-y-4 lg:sticky lg:top-[96px]">
             {/* Vibrant Orange Trial Card */}
-            <div className="rounded-3xl bg-gradient-to-br from-amber-500 via-orange-500 to-orange-600 text-white p-6 text-center shadow-lg shadow-orange-500/25 space-y-4">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-white/20">
-                <Crown className="h-6 w-6 text-white" />
+            <div className="relative overflow-hidden rounded-2xl taka-guilloche text-white p-6 text-center space-y-4 shadow-xl shadow-[#06352e]/20">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-brass-400 text-[#06352e] shadow-md">
+                <Crown className="h-6 w-6" />
               </div>
               {sub?.is_trial_active ? (
                 <>
@@ -571,7 +571,7 @@ export function PremiumPage() {
                       onClick={() => setSelectedSlug(plan.slug)}
                       className={`w-full rounded-2xl border p-3.5 flex items-center justify-between text-left transition-all cursor-pointer ${
                         selected
-                          ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-900/20 ring-1 ring-blue-500'
+                          ? 'border-brand-600 bg-brand-50/70 dark:bg-brand-900/25 ring-1 ring-brand-600'
                           : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50'
                       }`}
                     >
@@ -584,7 +584,7 @@ export function PremiumPage() {
                           ৳{formatDigits(plan.price, numeralStyle)}
                         </p>
                         {plan.badge_bn && (
-                          <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400">
+                          <span className="text-[10px] font-semibold text-brand-700 dark:text-brand-300">
                             {plan.badge_bn}
                           </span>
                         )}
@@ -708,13 +708,14 @@ export function StarsPage() {
   return (
     <div className="max-w-3xl">
       <PageHeader title="স্টার ব্যালেন্স" subtitle="SMS তাগাদা, রিওয়ার্ড ও রেফারেল ক্রেডিটের হিসাব" />
-      <Card className="p-6 mb-6 bg-gradient-to-br from-amber-500 to-orange-500 text-white border-transparent">
-        <div className="flex items-center gap-2 text-amber-100 text-sm">
-          <Star className="h-4 w-4 fill-white text-white" />
+      <div className="relative overflow-hidden rounded-2xl taka-guilloche text-white p-6 mb-6 shadow-xl shadow-[#06352e]/15">
+        <span aria-hidden="true" className="pointer-events-none select-none absolute -bottom-8 -right-3 text-[120px] font-bold leading-none text-white/[0.045]">★</span>
+        <div className="relative z-10 flex items-center gap-2 text-brass-300 text-sm font-medium">
+          <Star className="h-4 w-4 fill-brass-300 text-brass-300" />
           বর্তমান স্টার ব্যালেন্স
         </div>
-        <p className="mt-2 text-4xl font-bold">{formatDigits(query.data?.balance ?? 0, numeralStyle)}</p>
-      </Card>
+        <p className="relative z-10 mt-2 text-4xl font-bold tabular-nums">{formatDigits(query.data?.balance ?? 0, numeralStyle)}</p>
+      </div>
       {entries.length === 0 ? (
         <EmptyState icon={<Star className="h-7 w-7" />} title="এখনো কোনো স্টার লেনদেন নেই" />
       ) : (

@@ -90,10 +90,10 @@ export function CalculatorPad({
   const keyBase =
     'flex items-center justify-center rounded-2xl text-xl font-semibold transition-all active:scale-95 cursor-pointer select-none h-13';
   const digitKey = `${keyBase} bg-[#f5f6f8] dark:bg-slate-800 text-slate-900 dark:text-slate-100 hover:bg-slate-200/80 dark:hover:bg-slate-700`;
-  const opKey = `${keyBase} bg-[#edf5ff] dark:bg-blue-950/50 text-blue-600 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50`;
+  const opKey = `${keyBase} bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-900/50`;
 
   return (
-    <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xl p-3.5 w-[264px] shrink-0">
+    <div className="rounded-xl bg-white dark:bg-[#121a21] border border-[#e2e6e0] dark:border-[#24303a] shadow-2xl p-3.5 w-[264px] shrink-0">
       <div className="grid grid-cols-4 gap-2">
         <button type="button" onClick={() => onChange('')} className={`${keyBase} bg-[#f5f6f8] dark:bg-slate-800 text-base font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-200/80`}>
           AC
@@ -119,7 +119,7 @@ export function CalculatorPad({
         <button
           type="button"
           onClick={() => append('+')}
-          className="row-span-2 flex items-center justify-center rounded-2xl bg-[#dbeafe] dark:bg-blue-900/60 text-2xl font-semibold text-blue-600 dark:text-blue-200 hover:bg-blue-200 dark:hover:bg-blue-800/70 transition-all active:scale-95 cursor-pointer select-none"
+          className="row-span-2 flex items-center justify-center rounded-xl bg-brand-100 dark:bg-brand-900/60 text-2xl font-semibold text-brand-800 dark:text-brand-200 hover:bg-brand-200 dark:hover:bg-brand-800/70 transition-all active:scale-95 cursor-pointer select-none"
         >
           +
         </button>
@@ -189,7 +189,7 @@ export function RecurringSetupModal({
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
       <div className="fixed inset-0 bg-slate-950/55 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-5">
+      <div className="relative z-10 w-full max-w-lg rounded-xl bg-white dark:bg-[#121a21] border border-[#e2e6e0] dark:border-[#24303a] shadow-2xl p-6 space-y-5">
         <div className="text-center">
           <h3 className="text-2xl font-bold text-slate-900 dark:text-white">রিকারিং সেটআপ</h3>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -207,7 +207,7 @@ export function RecurringSetupModal({
               className={cn(
                 'rounded-2xl py-2.5 text-sm font-semibold transition-all cursor-pointer',
                 cfg.frequency === opt.id
-                  ? 'bg-blue-600 text-white shadow-sm'
+                  ? 'bg-brand-700 text-white'
                   : 'bg-[#f4f5f7] dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700'
               )}
             >
@@ -227,7 +227,7 @@ export function RecurringSetupModal({
                 className={cn(
                   'rounded-2xl py-2.5 text-xs sm:text-sm font-semibold transition-all cursor-pointer',
                   cfg.day_of_week === wd.dow
-                    ? 'bg-blue-600 text-white shadow-sm'
+                    ? 'bg-brand-700 text-white'
                     : 'bg-[#f4f5f7] dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700'
                 )}
               >
@@ -284,7 +284,7 @@ export function RecurringSetupModal({
         <button
           type="button"
           onClick={() => onSave(cfg)}
-          className="w-full h-12 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-base font-bold shadow-lg shadow-blue-600/25 transition-colors cursor-pointer"
+          className="w-full h-11 rounded-lg bg-brand-700 hover:bg-brand-800 text-white text-sm font-bold transition-colors cursor-pointer"
         >
           সেইভ
         </button>

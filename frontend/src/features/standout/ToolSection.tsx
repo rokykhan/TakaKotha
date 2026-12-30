@@ -8,20 +8,26 @@ export function ToolSection({ title, hint, children }: { title: string; hint: st
   const [open, setOpen] = useState(false);
 
   return (
-    <Card className="p-0 overflow-hidden">
+    <Card className={cn('p-0 overflow-hidden rounded-2xl sheet-elevated transition-colors', open ? 'border-brand-400 dark:border-brand-700' : 'border-[#e1e4dc] dark:border-[#20302e]')}>
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-3 p-5 text-left cursor-pointer"
+        className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left hover:bg-[#f7f8f4] dark:hover:bg-[#14201e] transition-colors cursor-pointer"
       >
-        <span>
-          <span className="block font-semibold text-slate-900 dark:text-slate-100">{title}</span>
-          <span className="block text-xs text-slate-500">{hint}</span>
+        <span className="min-w-0">
+          <span className="block font-bold text-[#0f1c19] dark:text-slate-100">{title}</span>
+          <span className="block text-xs text-[#52635e] dark:text-slate-400 mt-0.5">{hint}</span>
         </span>
-        <ChevronDown className={cn('h-5 w-5 shrink-0 text-slate-400 transition-transform', open && 'rotate-180')} />
+        <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors', open ? 'bg-[#06352e] text-brass-300' : 'bg-[#eef1ec] dark:bg-[#1a2725] text-[#52635e] dark:text-slate-300')}>
+          <ChevronDown className={cn('h-4 w-4 transition-transform', open && 'rotate-180')} />
+        </span>
       </button>
-      {open && <div className="space-y-3 px-5 pb-5 text-sm text-slate-700 dark:text-slate-200">{children}</div>}
+      {open && (
+        <div className="space-y-3 border-t border-[#edf0ea] dark:border-[#1d2b29] bg-[#fafbf8] dark:bg-[#0d1514] px-5 py-4 text-sm text-[#1c2d29] dark:text-slate-200">
+          {children}
+        </div>
+      )}
     </Card>
   );
 }

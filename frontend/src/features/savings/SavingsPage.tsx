@@ -135,77 +135,129 @@ export function SavingsPage() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {goals.map((g) => (
-            <Card key={g.id} className="p-5 space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="font-semibold text-slate-900 dark:text-slate-100">{g.name}</h3>
-                  {g.target_date && (
-                    <p className="text-xs text-slate-500">লক্ষ্য: {formatDateDisplay(g.target_date, locale)}</p>
+        <div className="space-y-6">
+          {/* Signature Total Savings Hero */}
+          {(() => {
+            const totalSaved = goals.reduce((s, g) => s + Number(g.current_amount || 0), 0);
+            const totalTarget = goals.reduce((s, g) => s + Number(g.target_amount || 0), 0);
+            const pct = totalTarget > 0 ? Math.min(100, Math.round((totalSaved / totalTarget) * 100)) : null;
+            return (
+              <div className="relative overflow-hidden rounded-2xl taka-guilloche text-white p-6 shadow-xl shadow-[#06352e]/15">
+                <span aria-hidden="true" className="pointer-events-none select-none absolute -bottom-10 -right-4 text-[170px] font-bold leading-none text-white/[0.04]">৳</span>
+                <div className="relative z-10 flex flex-wrap items-center justify-between gap-6">
+                  <div className="space-y-2 flex-1 min-w-[220px]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-medium text-emerald-200/85">মোট জমানো সঞ্চয়</span>
+                      <span className="rounded-full bg-brass-400/20 border border-brass-300/35 px-2.5 py-0.5 text-[11px] font-semibold text-brass-300">
+                        {formatDigits(goals.length, numeralStyle)}টি লক্ষ্য
+                      </span>
+                    </div>
+                    <p className="text-3xl sm:text-4xl font-bold tabular-nums tracking-[-0.025em]">
+                      <MoneyText amount={totalSaved} symbol={currencySymbol} />
+                    </p>
+                    {pct !== null && (
+                      <div className="pt-1 max-w-md space-y-1.5">
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-black/25">
+                          <div className="h-full rounded-full bg-brass-400 transition-all" style={{ width: `${pct}%` }} />
+                        </div>
+                        <p className="text-[11px] text-emerald-100/80 tabular-nums">
+                          মোট লক্ষ্যমাত্রার {formatDigits(pct, numeralStyle)}% পূরণ হয়েছে
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                  {totalTarget > 0 && (
+                    <div className="rounded-xl bg-white/[0.09] border border-white/12 px-5 py-4 min-w-[180px]">
+                      <p className="text-xs text-emerald-200/85">মোট লক্ষ্যমাত্রা</p>
+                      <p className="mt-1 text-2xl font-bold tabular-nums">
+                        <MoneyText amount={totalTarget} symbol={currencySymbol} />
+                      </p>
+                    </div>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => deleteMutation.mutate(g.id)}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
               </div>
-              <div className="flex items-baseline justify-between">
-                <p className="text-2xl font-bold text-indigo-600 dark:text-indigo-400">
-                  <MoneyText amount={g.current_amount} symbol={currencySymbol} />
-                </p>
-                {g.target_amount && (
-                  <p className="text-xs text-slate-500">
-                    / <MoneyText amount={g.target_amount} symbol={currencySymbol} />
-                  </p>
-                )}
-              </div>
-              {g.percent_complete !== null && (
-                <div>
-                  <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-indigo-600 transition-all"
-                      style={{ width: `${Math.min(100, Math.round(g.percent_complete))}%` }}
-                    />
+            );
+          })()}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {goals.map((g) => {
+              const complete = g.percent_complete !== null && g.percent_complete >= 100;
+              return (
+              <Card key={g.id} className="p-5 space-y-4 rounded-2xl sheet-elevated border-[#e1e4dc] dark:border-[#20302e]">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${complete ? 'bg-brass-100 text-brass-600 dark:bg-brass-500/20 dark:text-brass-300' : 'bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300'}`}>
+                      <PiggyBank className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="font-bold text-[#0f1c19] dark:text-slate-100 truncate">{g.name}</h3>
+                      {g.target_date && (
+                        <p className="text-[11px] text-[#52635e] dark:text-slate-400">লক্ষ্য: {formatDateDisplay(g.target_date, locale)}</p>
+                      )}
+                    </div>
                   </div>
-                  <p className="mt-1 text-right text-xs text-slate-500">
-                    {formatDigits(Math.round(g.percent_complete), numeralStyle)}% সম্পন্ন
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => deleteMutation.mutate(g.id)}
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+                    aria-label="Delete savings goal"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
                 </div>
-              )}
-              <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="flex-1"
-                  onClick={() => {
-                    setContribGoal(g);
-                    setContribType('deposit');
-                    setContribWalletId(wallets[0]?.id ? String(wallets[0].id) : '');
-                  }}
-                >
-                  <ArrowDownCircle className="h-3.5 w-3.5 text-emerald-600" />
-                  জমা
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="flex-1"
-                  onClick={() => {
-                    setContribGoal(g);
-                    setContribType('withdraw');
-                    setContribWalletId(wallets[0]?.id ? String(wallets[0].id) : '');
-                  }}
-                >
-                  <ArrowUpCircle className="h-3.5 w-3.5 text-rose-600" />
-                  উত্তোলন
-                </Button>
-              </div>
-            </Card>
-          ))}
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-2xl font-bold tabular-nums text-[#06352e] dark:text-brand-200">
+                    <MoneyText amount={g.current_amount} symbol={currencySymbol} />
+                  </p>
+                  {g.target_amount && (
+                    <p className="text-xs text-[#52635e] dark:text-slate-400 tabular-nums">
+                      / <MoneyText amount={g.target_amount} symbol={currencySymbol} />
+                    </p>
+                  )}
+                </div>
+                {g.percent_complete !== null && (
+                  <div className="space-y-1">
+                    <div className="h-2.5 rounded-full bg-[#edf0ea] dark:bg-[#1d2b29] overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${complete ? 'bg-brass-500' : 'bg-brand-700'}`}
+                        style={{ width: `${Math.min(100, Math.round(g.percent_complete))}%` }}
+                      />
+                    </div>
+                    <p className="text-right text-[11px] font-semibold text-[#52635e] dark:text-slate-400 tabular-nums">
+                      {formatDigits(Math.round(g.percent_complete), numeralStyle)}% সম্পন্ন
+                    </p>
+                  </div>
+                )}
+                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#edf0ea] dark:border-[#1d2b29]">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setContribGoal(g);
+                      setContribType('deposit');
+                      setContribWalletId(wallets[0]?.id ? String(wallets[0].id) : '');
+                    }}
+                  >
+                    <ArrowDownCircle className="h-3.5 w-3.5 text-emerald-700" />
+                    জমা
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setContribGoal(g);
+                      setContribType('withdraw');
+                      setContribWalletId(wallets[0]?.id ? String(wallets[0].id) : '');
+                    }}
+                  >
+                    <ArrowUpCircle className="h-3.5 w-3.5 text-rose-700" />
+                    উত্তোলন
+                  </Button>
+                </div>
+              </Card>
+              );
+            })}
+          </div>
         </div>
       )}
       <Pagination meta={goalsQuery.data?.meta} onPageChange={setPage} />

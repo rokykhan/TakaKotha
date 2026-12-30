@@ -67,14 +67,14 @@ export function SupportChatPanel({ onClose }: { onClose?: () => void }) {
   return (
     <div className="flex flex-col h-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white">
+      <div className="flex items-center justify-between px-4 py-3 bg-brand-800 text-white">
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20">
             <Bot className="h-5 w-5" />
           </div>
           <div>
             <p className="text-sm font-bold leading-tight">Qora লাইভ সাপোর্ট</p>
-            <p className="text-[11px] text-blue-100 flex items-center gap-1">
+            <p className="text-[11px] text-brand-100 flex items-center gap-1">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> অনলাইন
             </p>
           </div>
@@ -84,7 +84,7 @@ export function SupportChatPanel({ onClose }: { onClose?: () => void }) {
             <button
               type="button"
               onClick={() => clearMutation.mutate()}
-              className="rounded-lg p-1.5 text-blue-100 hover:bg-white/15 cursor-pointer"
+              className="rounded-lg p-1.5 text-brand-100 hover:bg-white/15 cursor-pointer"
               title="Clear chat"
               aria-label="Clear chat"
             >
@@ -95,7 +95,7 @@ export function SupportChatPanel({ onClose }: { onClose?: () => void }) {
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg p-1.5 text-blue-100 hover:bg-white/15 cursor-pointer"
+              className="rounded-lg p-1.5 text-brand-100 hover:bg-white/15 cursor-pointer"
               aria-label="Close support chat"
             >
               <X className="h-4 w-4" />
@@ -117,7 +117,7 @@ export function SupportChatPanel({ onClose }: { onClose?: () => void }) {
                   key={q}
                   type="button"
                   onClick={() => send(q)}
-                  className="rounded-full border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-900 px-3 py-1 text-xs font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 cursor-pointer"
+                  className="rounded-full border border-brand-200 dark:border-brand-800 bg-white dark:bg-[#121a21] px-3 py-1 text-xs font-medium text-brand-800 dark:text-brand-200 hover:bg-brand-50 dark:hover:bg-brand-900/30 cursor-pointer"
                 >
                   {q}
                 </button>
@@ -137,7 +137,7 @@ export function SupportChatPanel({ onClose }: { onClose?: () => void }) {
                 className={cn(
                   'max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-line',
                   m.sender === 'user'
-                    ? 'bg-blue-600 text-white rounded-tr-sm'
+                    ? 'bg-brand-700 text-white rounded-tr-sm'
                     : 'bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-800 dark:text-slate-100 rounded-tl-sm'
                 )}
               >
@@ -163,7 +163,7 @@ export function SupportChatPanel({ onClose }: { onClose?: () => void }) {
           placeholder="আপনার প্রশ্ন লিখুন..."
           className="flex-1"
         />
-        <Button type="submit" size="sm" loading={sendMutation.isPending} className="h-10 px-3.5 bg-blue-600 hover:bg-blue-700">
+        <Button type="submit" size="sm" loading={sendMutation.isPending} className="h-10 px-3.5">
           <Send className="h-4 w-4" />
         </Button>
       </form>

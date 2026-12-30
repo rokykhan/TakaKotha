@@ -23,6 +23,8 @@ import {
   LayoutGrid,
   ImagePlus,
   ReceiptText,
+  ArrowDownLeft,
+  ArrowUpRight,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiRequest, ApiError, makeIdempotencyKey } from '@/lib/api';
@@ -91,6 +93,19 @@ function shortMonthName(yearMonth: string, locale: 'bn' | 'en'): string {
   const m = Number(yearMonth.split('-')[1]);
   if (!m || m < 1 || m > 12) return yearMonth;
   return locale === 'bn' ? BN_MONTHS_SHORT[m - 1] : EN_MONTHS_SHORT[m - 1];
+}
+
+function getDayStamp(iso: string, locale: 'bn' | 'en'): { day: string; month: string; year: string } {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return { day: iso.slice(8, 10), month: '', year: '' };
+  const dayRaw = String(d.getDate()).padStart(2, '0');
+  const month = locale === 'bn' ? BN_MONTHS_SHORT[d.getMonth()] : EN_MONTHS_SHORT[d.getMonth()].slice(0, 3);
+  const yearRaw = String(d.getFullYear());
+  return {
+    day: locale === 'bn' ? formatDigits(dayRaw, 'bn') : dayRaw,
+    month,
+    year: locale === 'bn' ? formatDigits(yearRaw, 'bn') : yearRaw,
+  };
 }
 
 function formatTimeShort(iso: string | undefined, locale: 'bn' | 'en'): string {
@@ -1039,35 +1054,51 @@ export function DashboardPage() {
             <div className="space-y-4">
               {groupedDays.map((group) => {
                 const dayNet = group.income - group.expense;
+                const stamp = getDayStamp(group.date, locale);
                 return (
                   <section
                     key={group.date}
-                    className="rounded-xl border border-[#e2e6e0] dark:border-[#24303a] bg-white dark:bg-[#121a21] overflow-hidden"
+                    className="rounded-2xl border border-[#e1e4dc] dark:border-[#20302e] bg-white dark:bg-[#101918] overflow-hidden sheet-elevated"
                   >
-                    {/* Day ledger header: Date left, compact tabular totals right */}
-                    <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-[#f2f4f0] dark:bg-[#17212a] border-b border-[#e2e6e0] dark:border-[#24303a] text-xs">
-                      <span className="font-semibold text-[#101820] dark:text-slate-200">
-                        {formatDateDisplay(group.date, locale)}
-                      </span>
-                      <div className="flex items-center gap-3 font-semibold tabular-nums">
-                        <span className="text-[#52606d] dark:text-slate-400 font-medium hidden sm:inline">মোট</span>
-                        <span className="text-emerald-700 dark:text-emerald-400">
-                          <MoneyText amount={group.income} symbol="" />
-                        </span>
-                        <span className="text-rose-700 dark:text-rose-400">
-                          <MoneyText amount={group.expense} symbol="" />
-                        </span>
-                        <span className="text-brand-700 dark:text-brand-300">
-                          <MoneyText amount={dayNet} symbol="" />
+                    {/* Voucher Day Header: Bold Date Stamp + Crisp Daily Flow */}
+                    <div className="flex items-center justify-between gap-3 px-4 py-3 bg-[#f7f8f4] dark:bg-[#14201e] border-b border-[#e5e8e1] dark:border-[#20302e]">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-[#06352e] text-white leading-none">
+                          <span className="text-[17px] font-bold tabular-nums">{stamp.day}</span>
+                          <span className="text-[9px] text-brass-300 mt-0.5 truncate max-w-[38px]">{stamp.month.slice(0, 4)}</span>
+                        </div>
+                        <div className="leading-tight min-w-0">
+                          <p className="text-sm font-bold text-[#0f1c19] dark:text-slate-100 truncate">
+                            {formatDateDisplay(group.date, locale)}
+                          </p>
+                          <p className="text-[11px] text-[#52635e] dark:text-slate-400">
+                            {formatDigits(group.items.length, numeralStyle)}টি হিসাব
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 sm:gap-3 text-xs font-semibold tabular-nums shrink-0">
+                        {group.income > 0 && (
+                          <span className="rounded-lg bg-emerald-50 dark:bg-emerald-950/60 px-2 py-1 text-emerald-700 dark:text-emerald-300">
+                            +<MoneyText amount={group.income} symbol="" />
+                          </span>
+                        )}
+                        {group.expense > 0 && (
+                          <span className="rounded-lg bg-rose-50 dark:bg-rose-950/60 px-2 py-1 text-rose-700 dark:text-rose-300">
+                            -<MoneyText amount={group.expense} symbol="" />
+                          </span>
+                        )}
+                        <span className="hidden sm:inline-block rounded-lg bg-[#edf0ea] dark:bg-[#1b2927] px-2 py-1 text-[#06352e] dark:text-brand-200">
+                          <MoneyText amount={dayNet} symbol={currencySymbol} signed />
                         </span>
                       </div>
                     </div>
 
-                    {/* Ruled ledger rows with left income/expense ink bar */}
-                    <div className="divide-y divide-[#eaede8] dark:divide-[#1f2a33]">
+                    {/* Ruled Voucher Rows with Category Icon Squircle */}
+                    <div className="divide-y divide-[#edf0ea] dark:divide-[#1a2725]">
                       {group.items.map((tx) => {
                         const isInc = tx.type === 'income';
                         const catLabel = tx.category?.name_bn || tx.category?.name;
+                        const catEmoji = tx.category?.icon;
                         const primaryText = tx.description
                           ? (showDescriptionLabel ? `বিবরণ: ${tx.description}` : tx.description)
                           : (showDescriptionLabel
@@ -1079,10 +1110,10 @@ export function DashboardPage() {
                           <div
                             key={tx.id}
                             className={cn(
-                              'relative flex items-center gap-3.5 px-4 py-3 border-l-[3px] transition-colors',
+                              'group relative flex items-center gap-3.5 px-4 py-3.5 transition-colors',
                               isInc
-                                ? 'border-l-emerald-600 hover:bg-[#f4faf5] dark:hover:bg-emerald-950/15'
-                                : 'border-l-rose-600 hover:bg-[#fdf5f5] dark:hover:bg-rose-950/15',
+                                ? 'hover:bg-[#f2faf5] dark:hover:bg-emerald-950/15'
+                                : 'hover:bg-[#fdf4f4] dark:hover:bg-rose-950/15',
                               selectionMode && selectedIds.includes(tx.id) && 'bg-brand-50/70 dark:bg-brand-950/25'
                             )}
                           >
@@ -1095,36 +1126,46 @@ export function DashboardPage() {
                               />
                             )}
 
-                            {/* Minimal +/- ink glyph */}
+                            {/* Squircle Icon Medallion */}
                             <div
                               className={cn(
-                                'flex h-8 w-8 shrink-0 items-center justify-center rounded-md font-bold',
+                                'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-base font-bold',
                                 isInc
-                                  ? 'bg-[#e6f4ea] dark:bg-emerald-900/45 text-emerald-700 dark:text-emerald-300'
-                                  : 'bg-[#fbeaea] dark:bg-rose-900/45 text-rose-700 dark:text-rose-300'
+                                  ? 'bg-[#e3f5ea] dark:bg-emerald-900/45 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-[#fce9e9] dark:bg-rose-900/45 text-rose-700 dark:text-rose-300'
                               )}
                             >
-                              {isInc ? <Plus className="h-4 w-4 stroke-[2.5]" /> : <Minus className="h-4 w-4 stroke-[2.5]" />}
+                              {catEmoji ? (
+                                <span aria-hidden="true">{catEmoji}</span>
+                              ) : isInc ? (
+                                <ArrowDownLeft className="h-4.5 w-4.5 stroke-[2.25]" />
+                              ) : (
+                                <ArrowUpRight className="h-4.5 w-4.5 stroke-[2.25]" />
+                              )}
                             </div>
 
                             {/* Description + meta */}
                             <div className="flex-1 min-w-0">
-                              <p className="text-[15px] font-medium text-[#101820] dark:text-slate-100 truncate">
+                              <p className="text-[15px] font-semibold text-[#0f1c19] dark:text-slate-100 truncate">
                                 {primaryText}
                               </p>
-                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[#52606d] dark:text-slate-400">
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[#52635e] dark:text-slate-400">
                                 {timeLabel && <span>{timeLabel}</span>}
                                 {catLabel && tx.description && (
                                   <Badge tone={isInc ? 'emerald' : 'rose'} className="py-0 text-[10px]">
                                     {catLabel}
                                   </Badge>
                                 )}
-                                {tx.wallet?.name && <span>{tx.wallet.name}</span>}
+                                {tx.wallet?.name && (
+                                  <span className="rounded bg-[#f0f2ed] dark:bg-[#1a2624] px-1.5 py-0.5 text-[11px] font-medium text-[#3b4d48] dark:text-slate-300">
+                                    {tx.wallet.name}
+                                  </span>
+                                )}
                                 {tx.receipt_url && (
                                   <button
                                     type="button"
                                     onClick={() => setPreviewReceiptUrl(tx.receipt_url!)}
-                                    className="inline-flex items-center gap-1 rounded bg-[#eef1ec] dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-brand-700 dark:text-brand-300 hover:bg-brand-50 cursor-pointer"
+                                    className="inline-flex items-center gap-1 rounded bg-brass-50 dark:bg-brass-500/15 border border-brass-300/60 px-2 py-0.5 text-[11px] font-medium text-brass-600 dark:text-brass-300 hover:bg-brass-100 cursor-pointer"
                                   >
                                     <Paperclip className="h-3 w-3" />
                                     রসিদ
@@ -1136,11 +1177,11 @@ export function DashboardPage() {
                             {/* Amount */}
                             <p
                               className={cn(
-                                'text-base sm:text-lg font-bold tabular-nums whitespace-nowrap',
+                                'text-base sm:text-[17px] font-bold tabular-nums whitespace-nowrap',
                                 isInc ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'
                               )}
                             >
-                              <MoneyText amount={tx.amount} symbol="" />
+                              {isInc ? '+' : '-'}<MoneyText amount={tx.amount} symbol={currencySymbol} />
                             </p>
 
                             {/* Row action menu */}
@@ -1203,19 +1244,27 @@ export function DashboardPage() {
           )}
         </div>
 
-        {/* ==================== RIGHT COLUMN: Sticky Summary Card ==================== */}
-        <aside className="lg:sticky lg:top-[96px] space-y-4">
-          <div className="rounded-xl bg-white dark:bg-[#121a21] border border-[#e2e6e0] dark:border-[#24303a] p-4 space-y-5">
-            {/* Segmented Period Switcher: আজ | ‹ ডিসেম্বর › | মোট */}
-            <div className="flex items-center gap-1 rounded-lg bg-[#eef1ec] dark:bg-[#1a242d] p-1">
+        {/* ==================== RIGHT COLUMN: Signature Taka-Note Hero Card ==================== */}
+        <aside className="order-first lg:order-last lg:sticky lg:top-[88px] space-y-4">
+          <div className="relative overflow-hidden rounded-2xl taka-guilloche text-white p-5 shadow-xl shadow-[#06352e]/20 space-y-5">
+            {/* Giant subtle watermark */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none select-none absolute -bottom-8 -right-3 text-[160px] font-bold leading-none text-white/[0.045]"
+            >
+              ৳
+            </span>
+
+            {/* Period Switcher in translucent emerald glass */}
+            <div className="relative z-10 flex items-center gap-1 rounded-xl bg-black/20 p-1">
               <button
                 type="button"
                 onClick={() => { setScope('today'); setPage(1); }}
                 className={cn(
-                  'flex-1 rounded-md py-2 text-sm font-semibold transition-colors cursor-pointer',
+                  'flex-1 rounded-lg py-1.5 text-xs font-semibold transition-colors cursor-pointer',
                   scope === 'today'
-                    ? 'bg-brand-700 text-white'
-                    : 'text-[#52606d] dark:text-slate-300 hover:text-[#101820]'
+                    ? 'bg-brass-400 text-[#06352e]'
+                    : 'text-emerald-100/80 hover:text-white'
                 )}
               >
                 আজ
@@ -1223,10 +1272,10 @@ export function DashboardPage() {
 
               <div
                 className={cn(
-                  'flex-[1.5] flex items-center justify-between rounded-md px-1.5 py-1.5 text-sm font-semibold transition-colors',
+                  'flex-[1.6] flex items-center justify-between rounded-lg px-1 py-1 text-xs font-semibold transition-colors',
                   scope === 'month'
-                    ? 'bg-brand-700 text-white'
-                    : 'text-[#52606d] dark:text-slate-300 hover:bg-[#e2e6e0]/70 dark:hover:bg-[#23303b]'
+                    ? 'bg-brass-400 text-[#06352e]'
+                    : 'text-emerald-100/80 hover:bg-white/10'
                 )}
               >
                 <button
@@ -1236,10 +1285,10 @@ export function DashboardPage() {
                     setMonth((m) => shiftMonth(m, -1));
                     setPage(1);
                   }}
-                  className="p-0.5 rounded-lg hover:bg-white/15 cursor-pointer"
+                  className="p-0.5 rounded hover:bg-black/10 cursor-pointer"
                   aria-label="Previous month"
                 >
-                  <ChevronLeft className="h-4 w-4" />
+                  <ChevronLeft className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
@@ -1255,10 +1304,10 @@ export function DashboardPage() {
                     setMonth((m) => shiftMonth(m, 1));
                     setPage(1);
                   }}
-                  className="p-0.5 rounded-lg hover:bg-white/15 cursor-pointer"
+                  className="p-0.5 rounded hover:bg-black/10 cursor-pointer"
                   aria-label="Next month"
                 >
-                  <ChevronRight className="h-4 w-4" />
+                  <ChevronRight className="h-3.5 w-3.5" />
                 </button>
               </div>
 
@@ -1266,76 +1315,108 @@ export function DashboardPage() {
                 type="button"
                 onClick={() => { setScope('all'); setPage(1); }}
                 className={cn(
-                  'flex-1 rounded-md py-2 text-sm font-semibold transition-colors cursor-pointer',
+                  'flex-1 rounded-lg py-1.5 text-xs font-semibold transition-colors cursor-pointer',
                   scope === 'all'
-                    ? 'bg-brand-700 text-white'
-                    : 'text-[#52606d] dark:text-slate-300 hover:text-[#101820]'
+                    ? 'bg-brass-400 text-[#06352e]'
+                    : 'text-emerald-100/80 hover:text-white'
                 )}
               >
                 মোট
               </button>
             </div>
 
-            {/* 3-Column Metrics Row: আয় | ব্যয় | অবশিষ্ট */}
-            {(usingCachedDashboard || !isOnline || isOfflineAuth) && (
-              <div className="flex justify-center">
-                <Badge tone="amber">পুরনো হিসাব (অফলাইন)</Badge>
+            {/* Hero Net Balance */}
+            <div className="relative z-10 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-medium text-emerald-200/85">
+                  {scope === 'today' ? 'আজকের অবশিষ্ট' : scope === 'all' ? 'মোট অবশিষ্ট' : `${shortMonthName(month, locale)} এর অবশিষ্ট`}
+                </p>
+                {(usingCachedDashboard || !isOnline || isOfflineAuth) && (
+                  <span className="rounded-full bg-brass-400/20 border border-brass-300/40 px-2 py-0.5 text-[10px] font-semibold text-brass-300">
+                    পুরনো (অফলাইন)
+                  </span>
+                )}
               </div>
-            )}
-            <div className="grid grid-cols-3 gap-2 text-center pb-1">
-              <div>
-                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">আয়</p>
-                <p className="mt-1 text-lg sm:text-xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                  <MoneyText amount={totalIncNum} symbol="" />
+              <p className="text-[34px] sm:text-[38px] font-bold leading-none tracking-[-0.025em] tabular-nums">
+                <MoneyText amount={netBalanceNum} symbol={currencySymbol} />
+              </p>
+            </div>
+
+            {/* Dual Income / Expense Tiles */}
+            <div className="relative z-10 grid grid-cols-2 gap-2.5">
+              <div className="rounded-xl bg-white/[0.08] border border-white/10 p-3">
+                <div className="flex items-center justify-between text-[11px] text-emerald-200/85">
+                  <span>আয়</span>
+                  <ArrowDownLeft className="h-3.5 w-3.5 text-emerald-300" />
+                </div>
+                <p className="mt-1 text-lg font-bold tabular-nums text-emerald-200">
+                  <MoneyText amount={totalIncNum} symbol={currencySymbol} />
                 </p>
               </div>
-              <div>
-                <p className="text-xs font-medium text-[#52606d] dark:text-slate-400">ব্যয়</p>
-                <p className="mt-1 text-lg sm:text-xl font-bold text-rose-700 dark:text-rose-400 tabular-nums">
-                  <MoneyText amount={totalExpNum} symbol="" />
-                </p>
-              </div>
-              <div>
-                <p className="text-xs font-medium text-[#52606d] dark:text-slate-400">অবশিষ্ট</p>
-                <p className="mt-1 text-lg sm:text-xl font-bold text-brand-700 dark:text-brand-300 tabular-nums">
-                  <MoneyText amount={netBalanceNum} symbol="" />
+              <div className="rounded-xl bg-white/[0.08] border border-white/10 p-3">
+                <div className="flex items-center justify-between text-[11px] text-rose-200/85">
+                  <span>ব্যয়</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-rose-300" />
+                </div>
+                <p className="mt-1 text-lg font-bold tabular-nums text-rose-200">
+                  <MoneyText amount={totalExpNum} symbol={currencySymbol} />
                 </p>
               </div>
             </div>
 
-            {/* Optional opening carryover note */}
-            {scope === 'month' && Number(summary?.opening_balance ?? 0) !== 0 && (
-              <div className="border-t border-slate-100 dark:border-slate-800 pt-3 flex items-center justify-between text-xs text-slate-500">
-                <span>প্রারম্ভিক ব্যালেন্স</span>
-                <span className="font-semibold text-slate-700 dark:text-slate-200">
-                  <MoneyText amount={summary?.opening_balance ?? 0} symbol={currencySymbol} />
-                </span>
-              </div>
-            )}
-            {scope === 'month' && summary?.carryover_mode === 'wallet_balances' && Number(summary?.period_adjustments ?? 0) !== 0 && (
-              <div className="flex items-center justify-between text-[11px] text-slate-500">
-                <span>দেনা-পাওনা / সঞ্চয় সমন্বয়</span>
-                <span className="font-semibold">
-                  <MoneyText amount={summary?.period_adjustments ?? 0} symbol={currencySymbol} signed />
-                </span>
+            {/* Cashflow Ratio Meter */}
+            {(incExpSum > 0 || showMonthlyPercentBar) && (
+              <div className="relative z-10 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-medium text-emerald-100/80 tabular-nums">
+                  <span>আয় {formatDigits(incPct, numeralStyle)}%</span>
+                  <span>ব্যয় {formatDigits(expPct, numeralStyle)}%</span>
+                </div>
+                <div className="flex h-2 w-full overflow-hidden rounded-full bg-black/25">
+                  {incPct > 0 && <div className="bg-emerald-400 transition-all" style={{ width: `${incPct}%` }} />}
+                  {expPct > 0 && <div className="bg-rose-400 transition-all" style={{ width: `${expPct}%` }} />}
+                </div>
               </div>
             )}
 
-            {/* Optional Monthly Percentage Bar */}
-            {showMonthlyPercentBar && (
-              <div className="border-t border-slate-100 dark:border-slate-800 pt-3 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-semibold">
-                  <span className="text-emerald-600 dark:text-emerald-400">
-                    আয় {formatDigits(incPct, numeralStyle)}%
-                  </span>
-                  <span className="text-rose-600 dark:text-rose-400">
-                    ব্যয় {formatDigits(expPct, numeralStyle)}%
-                  </span>
-                </div>
-                <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                  {incPct > 0 && <div className="bg-emerald-500 transition-all" style={{ width: `${incPct}%` }} />}
-                  {expPct > 0 && <div className="bg-rose-500 transition-all" style={{ width: `${expPct}%` }} />}
-                </div>
+            {/* Direct Quick Add Actions */}
+            <div className="relative z-10 grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => openCreateModal('income')}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500/90 hover:bg-emerald-400 text-[#052922] py-2.5 text-xs font-bold transition-colors cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5 stroke-[2.75]" />
+                আয় লিখুন
+              </button>
+              <button
+                type="button"
+                onClick={() => openCreateModal('expense')}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-500/90 hover:bg-rose-400 text-white py-2.5 text-xs font-bold transition-colors cursor-pointer"
+              >
+                <Minus className="h-3.5 w-3.5 stroke-[2.75]" />
+                ব্যয় লিখুন
+              </button>
+            </div>
+
+            {/* Carryover Footer */}
+            {(scope === 'month' && (Number(summary?.opening_balance ?? 0) !== 0 || (summary?.carryover_mode === 'wallet_balances' && Number(summary?.period_adjustments ?? 0) !== 0))) && (
+              <div className="relative z-10 border-t border-white/12 pt-3 space-y-1 text-[11px] text-emerald-100/80">
+                {Number(summary?.opening_balance ?? 0) !== 0 && (
+                  <div className="flex items-center justify-between">
+                    <span>প্রারম্ভিক ব্যালেন্স</span>
+                    <span className="font-semibold text-white tabular-nums">
+                      <MoneyText amount={summary?.opening_balance ?? 0} symbol={currencySymbol} />
+                    </span>
+                  </div>
+                )}
+                {summary?.carryover_mode === 'wallet_balances' && Number(summary?.period_adjustments ?? 0) !== 0 && (
+                  <div className="flex items-center justify-between">
+                    <span>দেনা-পাওনা / সঞ্চয় সমন্বয়</span>
+                    <span className="font-semibold text-white tabular-nums">
+                      <MoneyText amount={summary?.period_adjustments ?? 0} symbol={currencySymbol} signed />
+                    </span>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -1345,17 +1426,17 @@ export function DashboardPage() {
       {/* ==================== FLOATING ACTION BUTTON (+ নতুন) & TIP ==================== */}
       <div className="fixed bottom-6 right-6 z-30 flex items-end gap-4">
         {showOnboardingTip && (
-          <div className="hidden sm:block max-w-[260px] rounded-xl bg-brand-800 text-white p-4 shadow-lg relative">
+          <div className="hidden sm:block max-w-[260px] rounded-2xl bg-[#06352e] text-white p-4 shadow-xl relative border border-white/10">
             <button
               type="button"
               onClick={dismissTip}
-              className="absolute top-2 right-2 rounded-full p-1 text-brand-200 hover:bg-white/15 hover:text-white cursor-pointer"
+              className="absolute top-2 right-2 rounded-full p-1 text-emerald-200 hover:bg-white/15 hover:text-white cursor-pointer"
               aria-label="Dismiss tip"
             >
               <X className="h-3.5 w-3.5" />
             </button>
             <p className="text-sm font-bold leading-snug pr-5">দারুণ! প্রথম হিসাব হয়ে গেছে</p>
-            <p className="mt-1 text-xs text-brand-100">আজকের আরেকটা আয় বা খরচ লিখে ফেলুন</p>
+            <p className="mt-1 text-xs text-emerald-100/80">আজকের আরেকটা আয় বা খরচ লিখে ফেলুন</p>
             <div className="mt-3 flex items-center justify-between gap-3">
               <div className="flex items-center gap-1.5">
                 {[0, 1, 2, 3].map((i) => (
@@ -1363,12 +1444,12 @@ export function DashboardPage() {
                     key={i}
                     className={cn(
                       'h-1.5 w-4 rounded-full',
-                      i < txTotalCount ? 'bg-white' : 'bg-white/35'
+                      i < txTotalCount ? 'bg-brass-400' : 'bg-white/25'
                     )}
                   />
                 ))}
               </div>
-              <span className="text-[11px] font-medium text-brand-100">
+              <span className="text-[11px] font-medium text-brass-300">
                 ৪টার মধ্যে {formatDigits(txTotalCount, numeralStyle)}টা
               </span>
             </div>
@@ -1378,10 +1459,12 @@ export function DashboardPage() {
         <button
           type="button"
           onClick={() => openCreateModal('expense')}
-          className="inline-flex items-center gap-2 rounded-full bg-brand-700 hover:bg-brand-800 active:scale-[0.98] text-white px-6 py-3.5 text-base font-bold shadow-lg transition-all cursor-pointer"
+          className="inline-flex items-center gap-2.5 rounded-full bg-[#06352e] hover:bg-[#08443d] active:scale-[0.98] text-white pl-2.5 pr-5 py-2.5 text-sm font-bold shadow-xl shadow-[#06352e]/30 border border-brass-400/30 transition-all cursor-pointer"
         >
-          <Plus className="h-5 w-5 stroke-[2.5]" />
-          <span>{locale === 'bn' ? 'নতুন' : 'New'}</span>
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brass-400 text-[#06352e]">
+            <Plus className="h-4.5 w-4.5 stroke-[2.75]" />
+          </span>
+          <span>{locale === 'bn' ? 'নতুন হিসাব' : 'New Entry'}</span>
         </button>
       </div>
 
@@ -1394,7 +1477,7 @@ export function DashboardPage() {
           />
           <div className="relative z-10 flex flex-col lg:flex-row items-center lg:items-start gap-4 w-full max-w-lg lg:max-w-[796px]">
             {/* Main Entry Modal Card */}
-            <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-visible">
+            <div className="w-full max-w-lg rounded-xl bg-white dark:bg-[#121a21] border border-[#e2e6e0] dark:border-[#24303a] shadow-2xl overflow-visible">
               {/* Modal Header */}
               <div className="flex items-center justify-between px-6 pt-5 pb-3">
                 <div className="flex items-center gap-2">

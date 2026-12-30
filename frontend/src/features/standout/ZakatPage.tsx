@@ -52,9 +52,28 @@ export function ZakatPage() {
     : [];
 
   return (
-    <div className="space-y-5">
-      <PageHeader title="যাকাত হিসাব" subtitle="আনুমানিক হিসাব — চূড়ান্ত করার আগে আলেমের সাথে যাচাই করুন" />
-      <Card className="p-5 space-y-3">
+    <div className="space-y-5 max-w-3xl">
+      <PageHeader title="যাকাত হিসাব" subtitle="আনুমানিক হিসাব, চূড়ান্ত করার আগে আলেমের সাথে যাচাই করুন" backTo="/tools" />
+      <div className="relative overflow-hidden rounded-2xl taka-guilloche text-white p-6 shadow-xl shadow-[#06352e]/15">
+        <span aria-hidden="true" className="pointer-events-none select-none absolute -bottom-8 -right-3 text-[130px] font-bold leading-none text-white/[0.045]">৳</span>
+        <div className="relative z-10 space-y-1.5">
+          <p className="text-xs font-medium text-emerald-200/85">প্রদেয় আনুমানিক যাকাত (২.৫%)</p>
+          {limit === null || limit <= 0 ? (
+            <p className="text-2xl font-bold text-brass-300">নিসাবের পরিমাণ লিখুন</p>
+          ) : net < limit ? (
+            <p className="text-2xl font-bold text-emerald-100">মোট সম্পদ নিসাবের কম</p>
+          ) : (
+            <p className="text-3xl sm:text-4xl font-bold tabular-nums text-brass-300">
+              <MoneyText amount={due} symbol={currencySymbol} />
+            </p>
+          )}
+          <p className="text-xs text-emerald-100/75 pt-1">
+            যাকাতযোগ্য নিট সম্পদ: <span className="font-semibold text-white tabular-nums"><MoneyText amount={net} symbol={currencySymbol} /></span>
+          </p>
+        </div>
+      </div>
+
+      <Card className="p-5 space-y-4 rounded-2xl sheet-elevated border-[#e1e4dc] dark:border-[#20302e]">
         <Field label="নিসাব (আজকের রূপার বা সোনার দাম থেকে)">
           <AmountInput value={nisab} onValueChange={setNisab} min={0} />
         </Field>
@@ -62,23 +81,18 @@ export function ZakatPage() {
           <AmountInput value={other} onValueChange={setOther} min={0} />
         </Field>
       </Card>
-      <Card className="p-5 space-y-2 text-slate-800 dark:text-slate-100">
-        {figures.isError && <p className="text-rose-600">তথ্য আনা যায়নি।</p>}
-        {rows.map(([label, value]) => (
-          <div key={label} className="flex justify-between text-sm">
-            <span>{label}</span>
-            <MoneyText amount={value} symbol={currencySymbol} />
-          </div>
-        ))}
-        <div className="border-t border-slate-200 dark:border-slate-700 pt-3">
-          {limit === null || limit <= 0 ? (
-            <p>যাকাত দেখতে নিসাব লিখুন।</p>
-          ) : net < limit ? (
-            <p>মোট সম্পদ নিসাবের কম।</p>
-          ) : (
-            <p className="text-xl font-bold">যাকাত (২.৫%): <MoneyText amount={due} symbol={currencySymbol} /></p>
-          )}
-          <p className="mt-2 text-xs text-slate-500">সম্পদ নিসাবের ওপরে এক চান্দ্র বছর থাকার শর্তটি এই হিসাব যাচাই করে না।</p>
+      <Card className="overflow-hidden rounded-2xl sheet-elevated border-[#e1e4dc] dark:border-[#20302e] text-[#0f1c19] dark:text-slate-100">
+        {figures.isError && <p className="p-5 text-rose-700">তথ্য আনা যায়নি।</p>}
+        <div className="divide-y divide-[#edf0ea] dark:divide-[#1a2725]">
+          {rows.map(([label, value]) => (
+            <div key={label} className={label === 'মোট' ? 'flex justify-between px-5 py-3.5 text-sm font-bold bg-[#f4f5f1] dark:bg-[#14201e]' : 'flex justify-between px-5 py-3 text-sm'}>
+              <span>{label}</span>
+              <span className="tabular-nums"><MoneyText amount={value} symbol={currencySymbol} /></span>
+            </div>
+          ))}
+        </div>
+        <div className="px-5 py-3 border-t border-[#e1e4dc] dark:border-[#20302e] text-xs text-[#52635e] dark:text-slate-400">
+          সম্পদ নিসাবের ওপরে এক চান্দ্র বছর থাকার শর্তটি এই হিসাব যাচাই করে না।
         </div>
       </Card>
     </div>

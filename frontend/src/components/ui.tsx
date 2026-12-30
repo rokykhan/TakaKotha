@@ -61,7 +61,7 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-xl border border-[#e2e6e0] dark:border-[#24303a] bg-white dark:bg-[#121a21]',
+        'rounded-2xl border border-[#e1e4dc] dark:border-[#20302e] bg-white dark:bg-[#101918] sheet-elevated',
         className
       )}
       {...props}

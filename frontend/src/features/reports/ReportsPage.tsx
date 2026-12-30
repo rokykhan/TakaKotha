@@ -82,54 +82,56 @@ export function ReportsPage() {
         }
       />
 
-      <Card className="p-5 mb-6 space-y-5">
-        <div className="flex flex-wrap gap-2">
-          {[
-            { id: 'both', label: 'আয় ও ব্যয় উভয়' },
-            { id: 'income', label: 'শুধু আয়' },
-            { id: 'expense', label: 'শুধু ব্যয়' },
-          ].map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => setType(opt.id as 'both' | 'income' | 'expense')}
-              className={cn(
-                'rounded-xl px-4 py-2 text-sm font-medium cursor-pointer',
-                type === opt.id
-                  ? 'bg-brand-600 text-white'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-              )}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
+      <Card className="p-5 mb-6 space-y-4 rounded-2xl sheet-elevated border-[#e1e4dc] dark:border-[#20302e]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex flex-wrap gap-1 rounded-xl bg-[#f4f5f1] dark:bg-[#172422] p-1">
+            {[
+              { id: 'both', label: 'আয় ও ব্যয় উভয়' },
+              { id: 'income', label: 'শুধু আয়' },
+              { id: 'expense', label: 'শুধু ব্যয়' },
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setType(opt.id as 'both' | 'income' | 'expense')}
+                className={cn(
+                  'rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors cursor-pointer',
+                  type === opt.id
+                    ? 'bg-[#06352e] text-brass-300'
+                    : 'text-[#52635e] dark:text-slate-300'
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
 
-        <div className="flex flex-wrap gap-2">
-          {[
-            { id: 'daily', label: 'দৈনিক' },
-            { id: 'monthly', label: 'মাসিক' },
-            { id: 'yearly', label: 'বাৎসরিক' },
-            { id: 'custom', label: 'কাস্টম' },
-          ].map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => setRangeType(opt.id as 'daily' | 'monthly' | 'yearly' | 'custom')}
-              className={cn(
-                'rounded-xl border px-4 py-2 text-sm font-medium cursor-pointer',
-                rangeType === opt.id
-                  ? 'border-brand-600 bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300'
-                  : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-              )}
-            >
-              {opt.label}
-            </button>
-          ))}
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { id: 'daily', label: 'দৈনিক' },
+              { id: 'monthly', label: 'মাসিক' },
+              { id: 'yearly', label: 'বাৎসরিক' },
+              { id: 'custom', label: 'কাস্টম' },
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setRangeType(opt.id as 'daily' | 'monthly' | 'yearly' | 'custom')}
+                className={cn(
+                  'rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
+                  rangeType === opt.id
+                    ? 'border-[#06352e] bg-[#06352e]/5 text-[#06352e] dark:border-brass-400 dark:bg-brass-400/15 dark:text-brass-300'
+                    : 'border-[#d6dbd4] dark:border-[#243432] text-[#52635e] dark:text-slate-300 hover:bg-[#f4f5f1] dark:hover:bg-[#172422]'
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {rangeType === 'custom' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md pt-1">
             <Field label="শুরুর তারিখ">
               <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
             </Field>
@@ -138,56 +140,85 @@ export function ReportsPage() {
             </Field>
           </div>
         )}
-
-        <div>
-          <Button onClick={() => pdfMutation.mutate()} loading={pdfMutation.isPending}>
-            <Download className="h-4 w-4" />
-            PDF ডাউনলোড করুন
-          </Button>
-        </div>
       </Card>
 
       {summaryQuery.isLoading ? (
         <PageSkeleton cards={3} />
       ) : (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Card className="p-5">
-              <p className="text-sm text-slate-500">মোট আয়</p>
-              <p className="mt-2 text-2xl font-bold text-emerald-600">
-                <MoneyText amount={summaryQuery.data?.total_income ?? 0} symbol={currencySymbol} />
-              </p>
-            </Card>
-            <Card className="p-5">
-              <p className="text-sm text-slate-500">মোট ব্যয়</p>
-              <p className="mt-2 text-2xl font-bold text-rose-600">
-                <MoneyText amount={summaryQuery.data?.total_expense ?? 0} symbol={currencySymbol} />
-              </p>
-            </Card>
-            <Card className="p-5">
-              <p className="text-sm text-slate-500">মোট ব্যালেন্স</p>
-              <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
-                <MoneyText amount={summaryQuery.data?.net_balance ?? 0} symbol={currencySymbol} />
-              </p>
-            </Card>
+          {/* Signature Taka-Note Report Summary Hero */}
+          <div className="relative overflow-hidden rounded-2xl taka-guilloche text-white p-6 shadow-xl shadow-[#06352e]/15">
+            <span aria-hidden="true" className="pointer-events-none select-none absolute -bottom-10 -right-4 text-[170px] font-bold leading-none text-white/[0.04]">৳</span>
+            <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div className="space-y-3">
+                <div>
+                  <p className="text-xs font-medium text-emerald-200/85">নির্বাচিত সময়ের নিট ব্যালেন্স</p>
+                  <p className="mt-1 text-3xl sm:text-4xl font-bold tabular-nums tracking-[-0.025em]">
+                    <MoneyText amount={summaryQuery.data?.net_balance ?? 0} symbol={currencySymbol} />
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-6 text-sm pt-1">
+                  <div>
+                    <p className="text-[11px] text-emerald-200/80">মোট আয়</p>
+                    <p className="font-bold tabular-nums text-emerald-200 text-lg">
+                      <MoneyText amount={summaryQuery.data?.total_income ?? 0} symbol={currencySymbol} />
+                    </p>
+                  </div>
+                  <div className="w-px bg-white/15" />
+                  <div>
+                    <p className="text-[11px] text-rose-200/80">মোট ব্যয়</p>
+                    <p className="font-bold tabular-nums text-rose-200 text-lg">
+                      <MoneyText amount={summaryQuery.data?.total_expense ?? 0} symbol={currencySymbol} />
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => pdfMutation.mutate()}
+                disabled={pdfMutation.isPending}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-brass-400 hover:bg-brass-300 disabled:opacity-60 text-[#06352e] px-5 py-3 text-sm font-bold shadow-lg shadow-black/20 transition-colors cursor-pointer shrink-0"
+              >
+                <Download className="h-4 w-4 stroke-[2.5]" />
+                {pdfMutation.isPending ? 'তৈরি হচ্ছে...' : 'PDF ডাউনলোড করুন'}
+              </button>
+            </div>
           </div>
 
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">ক্যাটাগরি রিপোর্ট</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-[#0f1c19] dark:text-slate-100">ক্যাটাগরি রিপোর্ট</h2>
+            <span className="text-xs text-[#52635e] dark:text-slate-400">{categories.length}টি খাত</span>
+          </div>
           {categories.length === 0 ? (
             <EmptyState
               icon={<FileText className="h-7 w-7" />}
               title="নির্বাচিত সময়ে কোনো ক্যাটাগরি ডেটা নেই"
             />
           ) : (
-            <Card className="divide-y divide-slate-100 dark:divide-slate-800">
-              {categories.map((cat, idx) => (
-                <div key={idx} className="flex items-center justify-between px-5 py-3.5 text-sm">
-                  <span className="font-medium text-slate-800 dark:text-slate-200">{cat.category_name}</span>
-                  <span className={cat.type === 'income' ? 'font-semibold text-emerald-600' : 'font-semibold text-rose-600'}>
-                    <MoneyText amount={cat.total} symbol={currencySymbol} />
-                  </span>
-                </div>
-              ))}
+            <Card className="divide-y divide-[#edf0ea] dark:divide-[#1a2725] rounded-2xl sheet-elevated border-[#e1e4dc] dark:border-[#20302e] overflow-hidden">
+              {(() => {
+                const maxTotal = Math.max(1, ...categories.map((c) => Number(c.total || 0)));
+                return categories.map((cat, idx) => {
+                  const pct = Math.max(4, Math.round((Number(cat.total || 0) / maxTotal) * 100));
+                  const isInc = cat.type === 'income';
+                  return (
+                    <div key={idx} className="px-5 py-3.5 space-y-2 hover:bg-[#f7f8f4] dark:hover:bg-[#14201e]/60 transition-colors">
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="font-semibold text-[#0f1c19] dark:text-slate-100">{cat.category_name}</span>
+                        <span className={cn('font-bold tabular-nums', isInc ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400')}>
+                          <MoneyText amount={cat.total} symbol={currencySymbol} />
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-[#edf0ea] dark:bg-[#1a2725] overflow-hidden">
+                        <div
+                          className={cn('h-full rounded-full', isInc ? 'bg-emerald-600' : 'bg-rose-600')}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                });
+              })()}
             </Card>
           )}
         </div>

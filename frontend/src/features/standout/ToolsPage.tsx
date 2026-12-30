@@ -192,9 +192,23 @@ export function ToolsPage() {
         <PriceTracker />
       </ToolSection>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Link to="/samity"><Card className="p-5 font-semibold text-slate-900 dark:text-slate-100">সমিতি / কমিটি →</Card></Link>
-        <Link to="/zakat"><Card className="p-5 font-semibold text-slate-900 dark:text-slate-100">যাকাত হিসাব →</Card></Link>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Link to="/samity" className="group block">
+          <div className="relative overflow-hidden rounded-2xl taka-guilloche text-white p-6 shadow-lg shadow-[#06352e]/15 transition-transform group-hover:-translate-y-0.5">
+            <span aria-hidden="true" className="pointer-events-none select-none absolute -bottom-6 -right-2 text-[96px] font-bold leading-none text-white/[0.06]">৳</span>
+            <p className="text-xs font-medium text-brass-300">দলগত সঞ্চয়</p>
+            <p className="mt-1 text-xl font-bold">সমিতি / কমিটি</p>
+            <p className="mt-1 text-xs text-emerald-100/80">কিস্তি ও পালা ট্র্যাক করুন</p>
+          </div>
+        </Link>
+        <Link to="/zakat" className="group block">
+          <div className="relative overflow-hidden rounded-2xl bg-[#0b5c52] text-white p-6 shadow-lg shadow-[#06352e]/15 border border-brass-400/25 transition-transform group-hover:-translate-y-0.5">
+            <span aria-hidden="true" className="pointer-events-none select-none absolute -bottom-6 -right-2 text-[96px] font-bold leading-none text-white/[0.06]">৳</span>
+            <p className="text-xs font-medium text-brass-300">ইসলামিক হিসাব</p>
+            <p className="mt-1 text-xl font-bold">যাকাত হিসাব</p>
+            <p className="mt-1 text-xs text-emerald-100/80">নিসাব ও ২.৫% যাকাত নির্ণয়</p>
+          </div>
+        </Link>
       </div>
     </div>
   );

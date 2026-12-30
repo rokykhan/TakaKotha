@@ -13,14 +13,14 @@ import { EmptyState } from '@/components/EmptyState';
 import { Badge, Button, Card, ErrorState, PageSkeleton, Select } from '@/components/ui';
 
 const BUDGET_COLORS = [
-  '#1d72f2', // blue
-  '#ef4444', // red
-  '#22c55e', // green
-  '#f59e0b', // orange
-  '#8b5cf6', // purple
-  '#14b8a6', // teal
-  '#f97316', // deep orange
-  '#ec4899', // pink
+  '#0f766e', // jamdani teal
+  '#b91c1c', // crimson
+  '#15803d', // forest green
+  '#b45309', // amber
+  '#4338ca', // indigo
+  '#0e7490', // cyan
+  '#c2410c', // rust
+  '#be185d', // berry
 ];
 
 export function BudgetsPage() {
@@ -111,7 +111,7 @@ export function BudgetsPage() {
         subtitle="মাসিক ক্যাটাগরিভিত্তিক খরচের সীমা নির্ধারণ করুন"
         actions={
           <>
-            <div className="flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1">
+            <div className="flex items-center rounded-lg border border-[#d6dbd4] dark:border-[#2c3a46] bg-white dark:bg-[#121a21] p-1">
               <button
                 type="button"
                 onClick={() => setMonth((m) => shiftMonth(m, -1))}
@@ -131,7 +131,6 @@ export function BudgetsPage() {
               </button>
             </div>
             <Button
-              className="bg-blue-600 hover:bg-blue-700"
               onClick={() => {
                 setError(null);
                 setLimitMode('fixed');
@@ -158,78 +157,151 @@ export function BudgetsPage() {
           title="এই মাসের কোনো বাজেট সেট করা হয়নি"
           description="খরচ নিয়ন্ত্রণে রাখতে ক্যাটাগরি অনুযায়ী মাসিক বাজেট যোগ করুন।"
           action={
-            <Button className="bg-blue-600 hover:bg-blue-700" onClick={() => setOpen(true)}>
+            <Button onClick={() => setOpen(true)}>
               <Plus className="h-4 w-4" /> নতুন বাজেট যোগ করুন
             </Button>
           }
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {budgets.map((b) => {
-            const pct = Math.min(100, Math.round(b.percent_used));
-            const warn = b.percent_used >= b.alert_threshold_pct;
-            const barColor = b.is_over_budget ? '#e11d48' : warn ? '#f59e0b' : (b.color || '#2563eb');
+        <div className="space-y-6">
+          {/* Signature Monthly Budget Summary Hero */}
+          {(() => {
+            const totalLimit = budgets.reduce((s, b) => s + Number(b.limit_amount || 0), 0);
+            const totalSpent = budgets.reduce((s, b) => s + Number(b.spent_amount || 0), 0);
+            const totalRemain = totalLimit - totalSpent;
+            const overallPct = totalLimit > 0 ? Math.min(100, Math.round((totalSpent / totalLimit) * 100)) : 0;
+            const overCount = budgets.filter((b) => b.is_over_budget).length;
             return (
-              <Card key={b.id} className="p-5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className="h-3.5 w-3.5 rounded-full shrink-0"
-                      style={{ backgroundColor: b.color || '#2563eb' }}
-                    />
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <h3 className="font-semibold text-slate-900 dark:text-slate-100">
-                          {b.category?.icon ? `${b.category.icon} ` : ''}
-                          {b.category?.name_bn || b.category?.name}
-                        </h3>
-                        {b.is_recurring && (
-                          <Badge tone="brand" className="text-[10px] py-0 inline-flex items-center gap-0.5">
-                            <Repeat className="h-2.5 w-2.5" /> প্রতি মাস
-                          </Badge>
-                        )}
+              <div className="relative overflow-hidden rounded-2xl taka-guilloche text-white p-6 shadow-xl shadow-[#06352e]/15">
+                <span aria-hidden="true" className="pointer-events-none select-none absolute -bottom-10 -right-4 text-[170px] font-bold leading-none text-white/[0.04]">%</span>
+                <div className="relative z-10 grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-6 items-center">
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-medium text-emerald-200/85">
+                        {formatMonthLabel(month, locale)} এর মোট বাজেট বাকি
+                      </span>
+                      {overCount > 0 && (
+                        <span className="rounded-full bg-rose-500/25 border border-rose-300/40 px-2.5 py-0.5 text-[11px] font-semibold text-rose-200">
+                          {formatDigits(overCount, numeralStyle)}টি সীমা পেরিয়েছে
+                        </span>
+                      )}
+                    </div>
+                    <p className={cn('text-3xl sm:text-4xl font-bold tabular-nums tracking-[-0.025em]', totalRemain < 0 && 'text-rose-200')}>
+                      <MoneyText amount={Math.abs(totalRemain)} symbol={currencySymbol} />
+                      {totalRemain < 0 && <span className="ml-2 text-sm font-semibold text-rose-200">অতিরিক্ত</span>}
+                    </p>
+                    <div className="pt-1 max-w-md space-y-1.5">
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-black/25">
+                        <div
+                          className={cn('h-full rounded-full transition-all', overallPct >= 100 ? 'bg-rose-400' : overallPct >= 80 ? 'bg-brass-400' : 'bg-emerald-400')}
+                          style={{ width: `${overallPct}%` }}
+                        />
                       </div>
-                      <p className="text-xs text-slate-500">
-                        সীমা: <MoneyText amount={b.limit_amount} symbol={currencySymbol} />
-                        {b.limit_mode === 'percent' && b.percent_of_income && (
-                          <span> (আয়ের {formatDigits(Number(b.percent_of_income), numeralStyle)}%)</span>
-                        )}
+                      <p className="text-[11px] text-emerald-100/80 tabular-nums">
+                        ব্যবহৃত {formatDigits(overallPct, numeralStyle)}% ({formatDigits(budgets.length, numeralStyle)}টি খাত)
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    {warn && (
-                      <AlertTriangle
-                        className={cn('h-4 w-4', b.is_over_budget ? 'text-rose-500' : 'text-amber-500')}
-                      />
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => deleteMutation.mutate(b.id)}
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-xl bg-white/[0.09] border border-white/12 p-4">
+                      <p className="text-xs text-emerald-200/85">মোট সীমা</p>
+                      <p className="mt-1 text-xl sm:text-2xl font-bold tabular-nums">
+                        <MoneyText amount={totalLimit} symbol={currencySymbol} />
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-white/[0.09] border border-white/12 p-4">
+                      <p className="text-xs text-rose-200/85">মোট খরচ</p>
+                      <p className="mt-1 text-xl sm:text-2xl font-bold tabular-nums text-rose-200">
+                        <MoneyText amount={totalSpent} symbol={currencySymbol} />
+                      </p>
+                    </div>
                   </div>
                 </div>
-                <div className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all"
-                    style={{ width: `${pct}%`, backgroundColor: barColor }}
-                  />
-                </div>
-                <div className="flex items-center justify-between text-xs font-medium">
-                  <span className="text-slate-600 dark:text-slate-300">
-                    ব্যয়: <MoneyText amount={b.spent_amount} symbol={currencySymbol} /> ({formatDigits(Math.round(b.percent_used), numeralStyle)}%)
-                  </span>
-                  <span className={b.is_over_budget ? 'text-rose-600' : 'text-emerald-600'}>
-                    {b.is_over_budget ? 'অতিরিক্ত: ' : 'বাকি: '}
-                    <MoneyText amount={Math.abs(Number(b.remaining_amount))} symbol={currencySymbol} />
-                  </span>
-                </div>
-              </Card>
+              </div>
             );
-          })}
+          })()}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {budgets.map((b) => {
+              const pct = Math.min(100, Math.round(b.percent_used));
+              const warn = b.percent_used >= b.alert_threshold_pct;
+              const barColor = b.is_over_budget ? '#be123c' : warn ? '#d99116' : (b.color || '#0f766e');
+              return (
+                <Card key={b.id} className="p-5 space-y-4 rounded-2xl sheet-elevated border-[#e1e4dc] dark:border-[#20302e]">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white text-lg font-bold shadow-xs"
+                        style={{ backgroundColor: b.color || '#0f766e' }}
+                      >
+                        {b.category?.icon || (b.category?.name_bn || b.category?.name || '৳').charAt(0)}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <h3 className="font-bold text-[#0f1c19] dark:text-slate-100 truncate">
+                            {b.category?.name_bn || b.category?.name}
+                          </h3>
+                          {b.is_recurring && (
+                            <Badge tone="brand" className="text-[10px] py-0 inline-flex items-center gap-0.5">
+                              <Repeat className="h-2.5 w-2.5" /> প্রতি মাস
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-xs text-[#52635e] dark:text-slate-400 tabular-nums mt-0.5">
+                          সীমা: <MoneyText amount={b.limit_amount} symbol={currencySymbol} />
+                          {b.limit_mode === 'percent' && b.percent_of_income && (
+                            <span> (আয়ের {formatDigits(Number(b.percent_of_income), numeralStyle)}%)</span>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span
+                        className={cn(
+                          'rounded-lg px-2 py-1 text-xs font-bold tabular-nums',
+                          b.is_over_budget
+                            ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                            : warn
+                              ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                              : 'bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-200'
+                        )}
+                      >
+                        {formatDigits(Math.round(b.percent_used), numeralStyle)}%
+                      </span>
+                      {warn && (
+                        <AlertTriangle
+                          className={cn('h-4 w-4', b.is_over_budget ? 'text-rose-600' : 'text-amber-600')}
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => deleteMutation.mutate(b.id)}
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+                        aria-label="Delete budget"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="h-2.5 w-full rounded-full bg-[#edf0ea] dark:bg-[#1d2b29] overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{ width: `${pct}%`, backgroundColor: barColor }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-xs font-semibold tabular-nums pt-1 border-t border-[#edf0ea] dark:border-[#1d2b29]">
+                    <span className="text-[#52635e] dark:text-slate-300">
+                      ব্যয়: <MoneyText amount={b.spent_amount} symbol={currencySymbol} />
+                    </span>
+                    <span className={b.is_over_budget ? 'text-rose-700 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}>
+                      {b.is_over_budget ? 'অতিরিক্ত: ' : 'বাকি: '}
+                      <MoneyText amount={Math.abs(Number(b.remaining_amount))} symbol={currencySymbol} />
+                    </span>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -237,8 +309,8 @@ export function BudgetsPage() {
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
-          <div className="relative z-10 w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4">
-            <h2 className="text-center text-xl font-bold text-slate-900 dark:text-white">
+          <div className="relative z-10 w-full max-w-md rounded-xl bg-white dark:bg-[#121a21] border border-[#e2e6e0] dark:border-[#24303a] shadow-2xl p-6 space-y-4">
+            <h2 className="text-center text-lg font-bold text-[#101820] dark:text-white">
               নতুন বাজেট যোগ করুন
             </h2>
 
@@ -257,15 +329,15 @@ export function BudgetsPage() {
               )}
 
               {/* Mode toggle: পার্সেন্টেজ | ফিক্স টাকা */}
-              <div className="grid grid-cols-2 rounded-2xl bg-[#f4f5f7] dark:bg-slate-800 p-1">
+              <div className="grid grid-cols-2 rounded-lg bg-[#eef1ec] dark:bg-[#1a242d] p-1">
                 <button
                   type="button"
                   onClick={() => setLimitMode('percent')}
                   className={cn(
-                    'rounded-xl py-2.5 text-sm font-semibold transition-all cursor-pointer',
+                    'rounded-md py-2 text-sm font-semibold transition-colors cursor-pointer',
                     limitMode === 'percent'
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-300'
+                      ? 'bg-brand-700 text-white'
+                      : 'text-[#52606d] dark:text-slate-300'
                   )}
                 >
                   পার্সেন্টেজ
@@ -274,10 +346,10 @@ export function BudgetsPage() {
                   type="button"
                   onClick={() => setLimitMode('fixed')}
                   className={cn(
-                    'rounded-xl py-2.5 text-sm font-semibold transition-all cursor-pointer',
+                    'rounded-md py-2 text-sm font-semibold transition-colors cursor-pointer',
                     limitMode === 'fixed'
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-300'
+                      ? 'bg-brand-700 text-white'
+                      : 'text-[#52606d] dark:text-slate-300'
                   )}
                 >
                   ফিক্স টাকা
@@ -289,7 +361,7 @@ export function BudgetsPage() {
                 required
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
-                className="h-12 rounded-2xl px-4 text-sm"
+                className="h-11 rounded-lg px-4 text-sm"
               >
                 <option value="">ক্যাটাগরি নির্বাচন করুন</option>
                 {expenseCats.map((c) => (
@@ -300,8 +372,8 @@ export function BudgetsPage() {
               </Select>
 
               {/* Large Amount / Percent box */}
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20">
-                <label className="block text-xs font-medium text-slate-500 dark:text-slate-400">
+              <div className="rounded-lg border border-[#d6dbd4] dark:border-[#2c3a46] bg-white dark:bg-[#0d141a] px-4 py-3 focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600/20">
+                <label className="block text-xs font-medium text-[#52606d] dark:text-slate-400">
                   {limitMode === 'percent' ? 'মাসিক আয়ের শতাংশ (%)' : `টাকার পরিমাণ (${currencySymbol})`}
                 </label>
                 <input
@@ -311,7 +383,7 @@ export function BudgetsPage() {
                   value={valueInput}
                   onChange={(e) => setValueInput(e.target.value)}
                   placeholder={limitMode === 'percent' ? '20' : '5000'}
-                  className="mt-0.5 w-full bg-transparent text-2xl font-bold text-slate-900 dark:text-white placeholder:text-slate-300 focus:outline-none tabular-nums"
+                  className="mt-0.5 w-full bg-transparent text-2xl font-bold text-[#101820] dark:text-white placeholder:text-slate-300 focus:outline-none tabular-nums"
                 />
               </div>
 
@@ -321,10 +393,10 @@ export function BudgetsPage() {
                   type="button"
                   onClick={() => setIsRecurring(true)}
                   className={cn(
-                    'rounded-2xl py-2.5 text-sm font-semibold transition-all cursor-pointer',
+                    'rounded-lg py-2 text-sm font-semibold transition-colors cursor-pointer',
                     isRecurring
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'bg-[#f4f5f7] dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                      ? 'bg-brand-700 text-white'
+                      : 'bg-[#eef1ec] dark:bg-[#1a242d] text-[#52606d] dark:text-slate-300'
                   )}
                 >
                   প্রতি মাস
@@ -333,10 +405,10 @@ export function BudgetsPage() {
                   type="button"
                   onClick={() => setIsRecurring(false)}
                   className={cn(
-                    'rounded-2xl py-2.5 text-sm font-semibold transition-all cursor-pointer',
+                    'rounded-lg py-2 text-sm font-semibold transition-colors cursor-pointer',
                     !isRecurring
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'bg-[#f4f5f7] dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                      ? 'bg-brand-700 text-white'
+                      : 'bg-[#eef1ec] dark:bg-[#1a242d] text-[#52606d] dark:text-slate-300'
                   )}
                 >
                   শুধু এক মাস
@@ -363,11 +435,11 @@ export function BudgetsPage() {
                 </div>
               </div>
 
-              {/* Full-width Royal Blue CTA */}
+              {/* Full-width primary CTA */}
               <button
                 type="submit"
                 disabled={saveMutation.isPending}
-                className="w-full h-12 rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-base font-bold shadow-lg shadow-blue-600/25 transition-colors cursor-pointer"
+                className="w-full h-11 rounded-lg bg-brand-700 hover:bg-brand-800 disabled:opacity-60 text-white text-sm font-bold transition-colors cursor-pointer"
               >
                 {saveMutation.isPending ? 'সংরক্ষণ হচ্ছে...' : 'অ্যাড'}
               </button>

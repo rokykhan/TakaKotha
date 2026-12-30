@@ -43,32 +43,49 @@ export function SharedDuePage() {
   const money = (v: string) => `${Number(v).toLocaleString('bn-BD', { maximumFractionDigits: 2 })} ${data?.currency === 'BDT' ? '৳' : data?.currency}`;
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-4">
-      <div className="mx-auto max-w-md space-y-4 text-slate-800 dark:text-slate-100">
-        {query.isLoading && <p className="text-center py-10">লোড হচ্ছে...</p>}
+    <div className="min-h-screen bg-[#f4f5f1] dark:bg-[#09100f] vellum-dots p-4 sm:p-6">
+      <div className="mx-auto max-w-md space-y-4 text-[#0f1c19] dark:text-slate-100">
+        {/* Branded public header */}
+        <div className="flex items-center justify-center gap-2.5 pt-2">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#06352e] text-brass-400 font-bold text-lg">
+            ৳
+          </div>
+          <span className="text-lg font-bold tracking-tight">টাকাকথা হিসাব বিবরণী</span>
+        </div>
+
+        {query.isLoading && <p className="text-center py-10 text-[#52635e]">লোড হচ্ছে...</p>}
         {query.isError && (
-          <Card className="p-6 text-center">{query.error instanceof ApiError ? query.error.message : 'লিংকটি খোলা যায়নি।'}</Card>
+          <Card className="p-6 text-center rounded-2xl sheet-elevated">{query.error instanceof ApiError ? query.error.message : 'লিংকটি খোলা যায়নি।'}</Card>
         )}
         {data && (
           <>
-            <Card className="p-5 text-center space-y-1">
-              <p className="text-sm text-slate-500">{data.from} → {data.to}</p>
-              {Number(data.you_pay) > 0 && <p className="text-2xl font-bold text-rose-600">আপনি দেবেন {money(data.you_pay)}</p>}
-              {Number(data.you_get) > 0 && <p className="text-2xl font-bold text-emerald-600">আপনি পাবেন {money(data.you_get)}</p>}
-              {Number(data.you_pay) <= 0 && Number(data.you_get) <= 0 && <p className="text-xl font-bold">কোনো বাকি নেই</p>}
+            <div className="relative overflow-hidden rounded-2xl taka-guilloche text-white p-6 text-center shadow-xl shadow-[#06352e]/15 space-y-1.5">
+              <span aria-hidden="true" className="pointer-events-none select-none absolute -bottom-8 -right-2 text-[120px] font-bold leading-none text-white/[0.05]">৳</span>
+              <p className="relative z-10 text-xs text-emerald-200/85">{data.from} থেকে {data.to}</p>
+              {Number(data.you_pay) > 0 && (
+                <p className="relative z-10 text-3xl font-bold tabular-nums text-rose-200">আপনি দেবেন {money(data.you_pay)}</p>
+              )}
+              {Number(data.you_get) > 0 && (
+                <p className="relative z-10 text-3xl font-bold tabular-nums text-emerald-200">আপনি পাবেন {money(data.you_get)}</p>
+              )}
+              {Number(data.you_pay) <= 0 && Number(data.you_get) <= 0 && (
+                <p className="relative z-10 text-2xl font-bold text-brass-300">কোনো বাকি নেই</p>
+              )}
+            </div>
+            <Card className="divide-y divide-[#edf0ea] dark:divide-[#1a2725] rounded-2xl sheet-elevated overflow-hidden">
+              {data.entries.map((e, i) => (
+                <div key={i} className="p-4 flex justify-between gap-3 text-sm">
+                  <div>
+                    <p className="font-bold">{e.you_pay ? 'আপনার দেনা' : 'আপনার পাওনা'}</p>
+                    <p className="text-xs text-[#52635e] dark:text-slate-400 mt-0.5">{e.date}{e.due_date ? `, শেষ সময় ${e.due_date}` : ''}</p>
+                  </div>
+                  <div className="text-right tabular-nums">
+                    <p className="font-bold">{money(e.amount)}</p>
+                    <p className="text-xs text-[#52635e] dark:text-slate-400">পরিশোধ {money(e.paid)}, বাকি {money(e.remaining)}</p>
+                  </div>
+                </div>
+              ))}
             </Card>
-            {data.entries.map((e, i) => (
-              <Card key={i} className="p-4 flex justify-between gap-3 text-sm">
-                <div>
-                  <p className="font-semibold">{e.you_pay ? 'আপনার দেনা' : 'আপনার পাওনা'}</p>
-                  <p className="text-slate-500">{e.date}{e.due_date ? ` • শেষ সময় ${e.due_date}` : ''}</p>
-                </div>
-                <div className="text-right">
-                  <p>{money(e.amount)}</p>
-                  <p className="text-slate-500">পরিশোধ {money(e.paid)} • বাকি {money(e.remaining)}</p>
-                </div>
-              </Card>
-            ))}
             {data.response && !data.response_outdated ? (
               <Card className="p-4 text-center">
                 আপনার উত্তর পাঠানো হয়েছে: {data.response === 'confirmed' ? 'ঠিক আছে' : 'ভুল আছে'}

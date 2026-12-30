@@ -86,11 +86,11 @@ export function NotesPage() {
         subtitle={t('notes.subtitle')}
         actions={
           <>
-            <div className="flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1">
+            <div className="flex items-center rounded-lg border border-[#d6dbd4] dark:border-[#2c3a46] bg-white dark:bg-[#121a21] p-1">
               <button
                 type="button"
                 onClick={() => setView('grid')}
-                className={cn('rounded-lg p-1.5 cursor-pointer', view === 'grid' && 'bg-brand-50 text-brand-700 dark:bg-brand-900/40')}
+                className={cn('rounded-md p-1.5 cursor-pointer', view === 'grid' && 'bg-brand-50 text-brand-700 dark:bg-brand-900/40')}
                 aria-label="Grid view"
               >
                 <LayoutGrid className="h-4 w-4" />
@@ -98,7 +98,7 @@ export function NotesPage() {
               <button
                 type="button"
                 onClick={() => setView('list')}
-                className={cn('rounded-lg p-1.5 cursor-pointer', view === 'list' && 'bg-brand-50 text-brand-700 dark:bg-brand-900/40')}
+                className={cn('rounded-md p-1.5 cursor-pointer', view === 'list' && 'bg-brand-50 text-brand-700 dark:bg-brand-900/40')}
                 aria-label="List view"
               >
                 <List className="h-4 w-4" />
@@ -138,11 +138,23 @@ export function NotesPage() {
       ) : (
         <div className={cn(view === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4' : 'space-y-3')}>
           {notes.map((n) => (
-            <Card key={n.id} className="p-5 flex flex-col gap-2">
+            <Card
+              key={n.id}
+              className={cn(
+                'p-5 flex flex-col gap-3 rounded-2xl sheet-elevated transition-transform',
+                n.is_pinned
+                  ? 'bg-[#fffdf4] dark:bg-brass-500/10 border-brass-300/70 dark:border-brass-400/35'
+                  : 'border-[#e1e4dc] dark:border-[#20302e]'
+              )}
+            >
               <div className="flex items-start justify-between gap-2">
-                <h3 className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                  {n.is_pinned && <Pin className="h-3.5 w-3.5 text-amber-500 fill-amber-400" />}
-                  {n.title}
+                <h3 className="font-bold text-[#0f1c19] dark:text-slate-100 flex items-center gap-2">
+                  {n.is_pinned && (
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-brass-400/25 text-brass-600 dark:text-brass-300">
+                      <Pin className="h-3.5 w-3.5 fill-current" />
+                    </span>
+                  )}
+                  <span className="truncate">{n.title}</span>
                 </h3>
                 <div className="flex items-center gap-1 shrink-0">
                   <button

@@ -54,16 +54,17 @@ export function AccountsPage() {
         }
       />
 
-      {/* Profile summary */}
-      <Card className="p-5 mb-6 flex items-center gap-4">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-600 text-white text-xl font-bold">
+      {/* Signature Profile Hero */}
+      <div className="relative overflow-hidden rounded-2xl taka-guilloche text-white p-6 mb-6 shadow-xl shadow-[#06352e]/15 flex items-center gap-4">
+        <span aria-hidden="true" className="pointer-events-none select-none absolute -bottom-8 -right-3 text-[120px] font-bold leading-none text-white/[0.045]">৳</span>
+        <div className="relative z-10 flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brass-400 text-[#06352e] text-2xl font-bold shadow-md">
           {user?.name?.charAt(0).toUpperCase() || 'A'}
         </div>
-        <div>
-          <h2 className="font-semibold text-slate-900 dark:text-slate-100">{user?.name}</h2>
-          <p className="text-sm text-slate-500">{user?.email}{user?.phone ? ` • ${user.phone}` : ''}</p>
+        <div className="relative z-10 min-w-0">
+          <h2 className="text-lg font-bold truncate">{user?.name}</h2>
+          <p className="text-xs text-emerald-100/80 truncate">{user?.email}{user?.phone ? `, ${user.phone}` : ''}</p>
         </div>
-      </Card>
+      </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {accounts.map((acc) => {
@@ -73,12 +74,14 @@ export function AccountsPage() {
             <Card
               key={acc.id}
               className={cn(
-                'p-5 transition-all',
-                isActive && 'ring-2 ring-brand-500 border-brand-500'
+                'p-5 rounded-2xl sheet-elevated transition-colors',
+                isActive
+                  ? 'border-[#06352e] dark:border-brass-400 ring-1 ring-[#06352e]/15'
+                  : 'border-[#e1e4dc] dark:border-[#20302e]'
               )}
             >
               <div className="flex items-start justify-between">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400">
+                <div className={cn('flex h-10 w-10 items-center justify-center rounded-xl', isActive ? 'bg-[#06352e] text-brass-300' : 'bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300')}>
                   <Icon className="h-5 w-5" />
                 </div>
                 {isActive && (

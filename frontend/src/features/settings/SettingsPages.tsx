@@ -35,21 +35,21 @@ export function SettingsHubPage() {
   return (
     <div className="max-w-3xl">
       <PageHeader title={t('settings.title')} subtitle={t('settings.subtitle')} />
-      <Card className="divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+      <Card className="divide-y divide-[#edf0ea] dark:divide-[#1a2725] overflow-hidden rounded-2xl sheet-elevated">
         {items.map((item) => (
           <Link
             key={item.title}
             to={item.to}
-            className="flex items-center gap-4 px-5 py-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+            className="flex items-center gap-4 px-5 py-4 hover:bg-[#f7f8f4] dark:hover:bg-[#14201e] transition-colors"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#06352e] text-brass-300">
               <item.icon className="h-5 w-5" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="font-semibold text-slate-900 dark:text-slate-100">{item.title}</p>
-              <p className="text-xs text-slate-500 truncate">{item.desc}</p>
+              <p className="font-bold text-[#0f1c19] dark:text-slate-100">{item.title}</p>
+              <p className="text-xs text-[#52635e] dark:text-slate-400 truncate">{item.desc}</p>
             </div>
-            <ChevronRight className="h-4 w-4 text-slate-400" />
+            <ChevronRight className="h-4 w-4 text-[#8ea09a]" />
           </Link>
         ))}
       </Card>
@@ -175,7 +175,7 @@ export function AccountSettingsPage() {
         <div className="flex items-center justify-between">
           <h2 className="font-semibold text-slate-900 dark:text-slate-100">{t('settings.appearanceTitle')}</h2>
           <Link to="/security" className="text-xs font-medium text-brand-600 hover:underline">
-            লগইন ও নিরাপত্তা →
+            লগইন ও নিরাপত্তা
           </Link>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -226,7 +226,7 @@ export function AccountSettingsPage() {
                 onClick={() => setAppbarTheme(sw.id)}
                 className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium cursor-pointer transition-all ${
                   appbarTheme === sw.id
-                    ? 'border-blue-500 ring-2 ring-blue-500/30 bg-blue-50/50 dark:bg-blue-900/20'
+                    ? 'border-brand-600 ring-2 ring-brand-600/25 bg-brand-50/60 dark:bg-brand-900/25'
                     : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
                 }`}
               >

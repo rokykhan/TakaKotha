@@ -3,25 +3,36 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  /* Unified Jamdani Teal brand ramp */
-  --color-brand-50: #f0fdfa;
-  --color-brand-100: #ccfbf1;
-  --color-brand-200: #99f6e4;
-  --color-brand-500: #14b8a6;
-  --color-brand-600: #0d9488;
-  --color-brand-700: #0f766e;
-  --color-brand-800: #115e59;
-  --color-brand-900: #134e4a;
+  /* Botanical Forest-Emerald & Jamdani Teal */
+  --color-brand-50: #effaf7;
+  --color-brand-100: #d5f3ea;
+  --color-brand-200: #ade5d6;
+  --color-brand-300: #77d1ba;
+  --color-brand-400: #3eb59a;
+  --color-brand-500: #1b997e;
+  --color-brand-600: #0f766e;
+  --color-brand-700: #0b5c52;
+  --color-brand-800: #08443d;
+  --color-brand-900: #06352e;
+  --color-brand-950: #042420;
 
-  /* Khata paper-ledger neutrals */
-  --color-paper: #f6f7f5;
-  --color-paper-dark: #0b1116;
+  /* Burnished Taka Brass accent (used sparingly) */
+  --color-brass-50: #fffbeb;
+  --color-brass-100: #fef3c7;
+  --color-brass-300: #fcd34d;
+  --color-brass-400: #f5b942;
+  --color-brass-500: #d99116;
+  --color-brass-600: #b46e09;
+
+  /* Crisp cotton-vellum neutrals */
+  --color-paper: #f4f5f1;
+  --color-paper-dark: #09100f;
   --color-sheet: #ffffff;
-  --color-sheet-dark: #121a21;
-  --color-rule: #e2e6e0;
-  --color-rule-dark: #24303a;
-  --color-ink: #101820;
-  --color-ink-muted: #52606d;
+  --color-sheet-dark: #101918;
+  --color-rule: #e1e4dc;
+  --color-rule-dark: #20302e;
+  --color-ink: #0f1c19;
+  --color-ink-muted: #52635e;
 }
 
 :root {
@@ -39,7 +50,7 @@ body {
 
 .dark body {
   background-color: var(--color-paper-dark);
-  color: #edf2f7;
+  color: #edf3f1;
 }
 
 .font-hind {
@@ -54,14 +65,47 @@ body {
   --app-font: "Inter", "Hind Siliguri", system-ui, sans-serif;
 }
 
-/* Crisp ledger baseline rule pattern for auth backdrop */
+/* Taka currency inspired subtle guilloche wave texture */
+.taka-guilloche {
+  background-color: #06352e;
+  background-image:
+    radial-gradient(circle at 88% 12%, rgba(245, 185, 66, 0.16) 0%, transparent 42%),
+    radial-gradient(circle at 8% 92%, rgba(62, 181, 154, 0.2) 0%, transparent 46%),
+    repeating-radial-gradient(
+      circle at 92% 88%,
+      rgba(255, 255, 255, 0.035) 0,
+      rgba(255, 255, 255, 0.035) 1px,
+      transparent 1px,
+      transparent 18px
+    );
+}
+
+/* Subtle dot-ledger surface for content canvas */
+.vellum-dots {
+  background-image: radial-gradient(rgba(15, 118, 110, 0.065) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+.dark .vellum-dots {
+  background-image: radial-gradient(rgba(119, 209, 186, 0.05) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Crisp ledger baseline rule pattern for subtle sheets */
 .ledger-grid {
-  background-image: linear-gradient(to bottom, transparent calc(100% - 1px), rgba(15, 118, 110, 0.08) 1px);
-  background-size: 100% 36px;
+  background-image: linear-gradient(to bottom, transparent calc(100% - 1px), rgba(15, 118, 110, 0.07) 1px);
+  background-size: 100% 34px;
 }
 .dark .ledger-grid {
-  background-image: linear-gradient(to bottom, transparent calc(100% - 1px), rgba(45, 212, 191, 0.06) 1px);
-  background-size: 100% 36px;
+  background-image: linear-gradient(to bottom, transparent calc(100% - 1px), rgba(119, 209, 186, 0.05) 1px);
+  background-size: 100% 34px;
+}
+
+/* Soft tactile sheet shadow */
+.sheet-elevated {
+  box-shadow: 0 1px 2px rgba(6, 53, 46, 0.04), 0 8px 24px -16px rgba(6, 53, 46, 0.14);
+}
+.dark .sheet-elevated {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 26px -18px rgba(0, 0, 0, 0.65);
 }
 
 /* Consistent keyboard focus ring */

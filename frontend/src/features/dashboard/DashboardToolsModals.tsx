@@ -145,7 +145,7 @@ export function CategoriesModal({
               className={cn(
                 'rounded-2xl py-2.5 text-sm font-semibold transition-all cursor-pointer',
                 tab === opt.id
-                  ? 'bg-blue-600 text-white shadow-sm'
+                  ? 'bg-brand-700 text-white'
                   : 'bg-transparent text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
               )}
             >
@@ -167,12 +167,12 @@ export function CategoriesModal({
             <button
               type="button"
               onClick={() => setPickerOpen((v) => !v)}
-              className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-2 border-blue-200 dark:border-blue-800 bg-[#f4f5f7] dark:bg-slate-800 text-xl font-bold text-slate-500 hover:border-blue-500 transition-colors cursor-pointer"
+              className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border-2 border-brand-200 dark:border-brand-800 bg-[#eef1ec] dark:bg-[#1a242d] text-xl font-bold text-slate-500 hover:border-brand-600 transition-colors cursor-pointer"
               title="আইকন ও রঙ নির্বাচন করুন"
               aria-label="Pick icon and color"
             >
               <span>{icon || '?'}</span>
-              <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-white shadow ring-2 ring-white dark:ring-slate-900">
+              <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-brand-700 text-white shadow ring-2 ring-white dark:ring-[#121a21]">
                 <Pencil className="h-3 w-3" />
               </span>
             </button>
@@ -183,7 +183,7 @@ export function CategoriesModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="ক্যাটাগরির নাম লিখুন"
-              className="flex-1 h-14 rounded-2xl border-2 border-blue-500 bg-white dark:bg-slate-900 px-4 text-base text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+              className="flex-1 h-14 rounded-xl border-2 border-brand-600 bg-white dark:bg-[#0d141a] px-4 text-base text-[#101820] dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-600/25"
             />
           </div>
 
@@ -199,7 +199,7 @@ export function CategoriesModal({
                     className={cn(
                       'h-8 w-8 rounded-lg text-base flex items-center justify-center border cursor-pointer',
                       icon === em
-                        ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/40 ring-1 ring-blue-500'
+                        ? 'border-brand-600 bg-brand-50 dark:bg-brand-900/40 ring-1 ring-brand-600'
                         : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100'
                     )}
                   >
@@ -257,7 +257,7 @@ export function CategoriesModal({
             <button
               type="submit"
               disabled={saveMutation.isPending}
-              className="h-12 rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-sm font-bold text-white shadow-lg shadow-blue-600/25 cursor-pointer transition-colors"
+              className="h-11 rounded-lg bg-brand-700 hover:bg-brand-800 disabled:opacity-60 text-sm font-bold text-white cursor-pointer transition-colors"
             >
               {editing ? 'আপডেট' : 'অ্যাড'}
             </button>
@@ -822,7 +822,7 @@ export function QuickEntryModal({
               placeholder="যেমন: 20+20"
             />
             {isCalculation(amount) && evaluateAmount(amount) !== null && (
-              <p className="mt-1 text-[11px] font-bold text-blue-600 dark:text-blue-300 tabular-nums">
+              <p className="mt-1 text-[11px] font-bold text-brand-700 dark:text-brand-300 tabular-nums">
                 = {formatDigits(evaluateAmount(amount)!, numeralStyle)}
               </p>
             )}
@@ -849,7 +849,7 @@ export function QuickEntryModal({
             </Select>
           </Field>
           {needsFx && (
-            <Field label={`বিনিময় হার (${currency} → ${baseCurrency})`}>
+            <Field label={`বিনিময় হার (1 ${currency} = ${baseCurrency})`}>
               <Input type="number" step="0.000001" min="0.000001" required value={exchangeRate} onChange={(e) => setExchangeRate(e.target.value)} />
             </Field>
           )}

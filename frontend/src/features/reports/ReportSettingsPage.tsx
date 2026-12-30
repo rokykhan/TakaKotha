@@ -182,17 +182,17 @@ export function ReportSettingsPage() {
           </div>
         </Card>
 
-        {/* Live Preview (matches blueprint section 5 sample preview) */}
-        <Card className="p-6 bg-white text-slate-900 border-slate-200 shadow-md">
-          <div className="text-[10px] uppercase tracking-wider text-slate-400 mb-3">
-            Live Preview — Sample Content
+        {/* Live Preview */}
+        <Card className="p-6 bg-white text-slate-900 border-[#d6dbd4] border-t-4 border-t-[#06352e] rounded-2xl sheet-elevated">
+          <div className="text-[11px] font-medium text-[#52635e] mb-3">
+            রিপোর্ট প্রিভিউ (নমুনা তথ্য)
           </div>
           <div className="flex items-start justify-between border-b border-slate-200 pb-4">
             <div className="flex items-center gap-3">
               {logoPreview ? (
                 <img src={logoPreview} alt="Logo" className="h-12 w-12 rounded-lg object-contain border border-slate-100" />
               ) : (
-                <div className="h-12 w-12 rounded-lg bg-brand-600 text-white flex items-center justify-center font-bold text-xl">
+                <div className="h-12 w-12 rounded-xl bg-[#06352e] text-brass-300 flex items-center justify-center font-bold text-xl">
                   {currencySymbol}
                 </div>
               )}

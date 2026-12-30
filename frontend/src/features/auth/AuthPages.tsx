@@ -8,37 +8,114 @@ import { useUiStore } from '@/stores/uiStore';
 
 function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#f6f7f5] dark:bg-[#0b1116] ledger-grid p-4 sm:p-8">
-      <div className="w-full max-w-[920px] grid grid-cols-1 md:grid-cols-[1fr_420px] gap-8 md:gap-12 items-center">
-        {/* Left editorial ledger identity */}
-        <div className="text-center md:text-left space-y-4">
-          <div className="inline-flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-brand-700 text-white text-2xl font-bold">
-              ৳
-            </div>
-            <div className="text-left">
-              <p className="text-lg font-bold text-[#101820] dark:text-white leading-tight">টাকাকথা</p>
-              <p className="text-xs text-[#52606d] dark:text-slate-400">প্রতিদিনের হিসাব খাতা</p>
-            </div>
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr] bg-[#f4f5f1] dark:bg-[#09100f]">
+      {/* Left signature Taka-Note forest-emerald showcase */}
+      <aside className="hidden lg:flex flex-col justify-between taka-guilloche text-white p-12 xl:p-16 relative overflow-hidden">
+        {/* Giant faint Bangla taka watermark */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute -bottom-16 -right-8 text-[320px] font-bold leading-none text-white/[0.04]"
+        >
+          ৳
+        </span>
+
+        {/* Top brand mark */}
+        <div className="relative z-10 flex items-center gap-3.5">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brass-400 text-[#06352e] text-2xl font-bold shadow-lg shadow-black/20">
+            ৳
           </div>
-          <h1 className="text-3xl sm:text-4xl font-bold text-[#101820] dark:text-white tracking-[-0.02em] leading-[1.2] max-w-md mx-auto md:mx-0">
-            {title}
-          </h1>
-          <p className="text-[15px] text-[#52606d] dark:text-slate-400 leading-relaxed max-w-sm mx-auto md:mx-0">
-            {subtitle}
-          </p>
-          <div className="hidden md:flex items-center gap-5 pt-4 border-t border-[#e2e6e0] dark:border-[#24303a] text-xs font-medium text-[#52606d] dark:text-slate-400">
-            <span>আয় ও ব্যয়</span>
-            <span className="h-3 w-px bg-[#d6dbd4] dark:bg-[#2c3a46]" />
-            <span>বাকি ও পাওনা</span>
-            <span className="h-3 w-px bg-[#d6dbd4] dark:bg-[#2c3a46]" />
-            <span>অফলাইনেও চলে</span>
+          <div>
+            <p className="text-xl font-bold tracking-tight leading-none">টাকাকথা</p>
+            <p className="text-xs text-emerald-200/85 mt-1">ব্যক্তিগত ও ব্যবসার ডিজিটাল খাতা</p>
           </div>
         </div>
 
-        {/* Right clean form sheet */}
-        <Card className="p-6 sm:p-7 border-[#d6dbd4] dark:border-[#24303a]">{children}</Card>
-      </div>
+        {/* Center story + tactile sample voucher */}
+        <div className="relative z-10 max-w-lg space-y-8">
+          <div className="space-y-3">
+            <h2 className="text-4xl xl:text-[42px] font-bold leading-[1.18] tracking-[-0.02em]">
+              প্রতিদিনের টাকা,
+              <br />
+              পরিষ্কার এক খাতায়।
+            </h2>
+            <p className="text-base text-emerald-100/80 leading-relaxed max-w-md">
+              বাজার খরচ, দোকানের বিক্রি, বাকি-পাওনা আর সঞ্চয় — নেট থাকুক বা না থাকুক, সব হিসাব থাকবে হাতের মুঠোয়।
+            </p>
+          </div>
+
+          {/* Tactile sample Bangladeshi cashbook card */}
+          <div className="rounded-2xl bg-white/[0.08] backdrop-blur-md border border-white/15 p-5 shadow-2xl shadow-black/25 space-y-4">
+            <div className="flex items-center justify-between border-b border-white/12 pb-3">
+              <div>
+                <p className="text-[11px] text-emerald-200/80">৩০ ডিসেম্বর, আজকের খাতা</p>
+                <p className="text-2xl font-bold tabular-nums tracking-tight mt-0.5">
+                  ৳ ২৩,৬৯০
+                  <span className="ml-2 text-xs font-medium text-brass-300">অবশিষ্ট</span>
+                </p>
+              </div>
+              <span className="rounded-full bg-brass-400/20 border border-brass-300/30 px-2.5 py-1 text-[11px] font-semibold text-brass-300">
+                অফলাইন চালু
+              </span>
+            </div>
+            <div className="space-y-2.5 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-2.5 text-emerald-50">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                  মাসিক বেতন
+                </span>
+                <span className="font-semibold tabular-nums text-emerald-300">+৳২৫,০০০</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-2.5 text-emerald-50">
+                  <span className="h-2 w-2 rounded-full bg-rose-400" />
+                  কাঁচাবাজার
+                </span>
+                <span className="font-semibold tabular-nums text-rose-300">-৳১,২৫০</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-2.5 text-emerald-50">
+                  <span className="h-2 w-2 rounded-full bg-rose-400" />
+                  রিকশা ভাড়া
+                </span>
+                <span className="font-semibold tabular-nums text-rose-300">-৳৬০</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom calm note */}
+        <div className="relative z-10 flex items-center gap-6 text-xs text-emerald-200/75 font-medium">
+          <span>পিন লক সুরক্ষা</span>
+          <span className="h-3 w-px bg-white/20" />
+          <span>bKash/Nagad রিডার</span>
+          <span className="h-3 w-px bg-white/20" />
+          <span>বাংলা PDF রিপোর্ট</span>
+        </div>
+      </aside>
+
+      {/* Right clean form area */}
+      <main className="flex flex-col items-center justify-center p-5 sm:p-10 vellum-dots">
+        <div className="w-full max-w-[420px] space-y-6">
+          {/* Mobile brand mark */}
+          <div className="flex lg:hidden items-center justify-center gap-2.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#06352e] text-brass-400 text-xl font-bold">
+              ৳
+            </div>
+            <span className="text-xl font-bold text-[#0f1c19] dark:text-white">টাকাকথা</span>
+          </div>
+
+          <div className="text-center lg:text-left">
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#0f1c19] dark:text-white tracking-[-0.02em]">
+              {title}
+            </h1>
+            <p className="mt-1.5 text-sm text-[#52635e] dark:text-slate-400">{subtitle}</p>
+          </div>
+
+          <Card className="p-6 sm:p-7 sheet-elevated rounded-2xl border-[#dde1d8] dark:border-[#20302e]">
+            {children}
+          </Card>
+        </div>
+      </main>
     </div>
   );
 }
