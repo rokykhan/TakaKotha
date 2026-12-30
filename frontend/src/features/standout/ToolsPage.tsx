@@ -11,6 +11,17 @@ import { parseMfsMessage } from '@/lib/mfs';
 import { todayIsoDate } from '@/lib/format';
 import type { Wallet } from '@/types';
 import { VoiceEntry } from './VoiceEntry';
+import { CashCounter } from './CashCounter';
+import { QuickEntries } from './QuickEntries';
+import { EntryCheck } from './EntryCheck';
+import { Forecast } from './Forecast';
+import { DueRanking } from './DueRanking';
+import { ToolSection } from './ToolSection';
+import { GoalPlanner, LoanCalculator, PriceCalculator } from './Calculators';
+import { BillSplit } from './BillSplit';
+import { AskQuestions, DaySummary, MonthStory } from './Summaries';
+import { DueReceipt } from './DueReceipt';
+import { PriceTracker } from './PriceTracker';
 
 interface DailySpend {
   per_day: string;
@@ -72,7 +83,7 @@ export function ToolsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="স্মার্ট টুলস" subtitle="দৈনিক খরচ, মেসেজ থেকে হিসাব, সমিতি ও যাকাত" />
+      <PageHeader title="স্মার্ট টুলস" subtitle="দৈনিক খরচ, টাকা গোনা, মেসেজ থেকে হিসাব, সমিতি ও যাকাত" />
 
       <Card className="p-5 space-y-1">
         <p className="text-sm text-slate-500">আজ খরচ করতে পারেন</p>
@@ -134,6 +145,52 @@ export function ToolsPage() {
           </div>
         )}
       </Card>
+
+      <ToolSection title="এক ট্যাপে খরচ" hint="বেশি করা খরচ এক চাপে যোগ করুন">
+        <QuickEntries />
+      </ToolSection>
+      <ToolSection title="টাকা গোনা ও ক্যাশ মেলান" hint="নোট গুনে হিসাবের সাথে মিলিয়ে দেখুন">
+        <CashCounter />
+      </ToolSection>
+      <ToolSection title="ভুল ধরুন" hint="ডুপ্লিকেট ও অস্বাভাবিক বড় হিসাব">
+        <EntryCheck />
+      </ToolSection>
+      <ToolSection title="টাকা শেষ হওয়ার পূর্বাভাস" hint="খরচের গতি থেকে আনুমানিক তারিখ">
+        <Forecast />
+      </ToolSection>
+      <ToolSection title="কার কাছে আগে চাইবেন" hint="পুরোনো ও তারিখ পেরোনো পাওনা আগে">
+        <DueRanking />
+      </ToolSection>
+
+      <ToolSection title="ঈদ ও বড় খরচের প্রস্তুতি" hint="মাসে কত রাখলে লক্ষ্য পূরণ হবে">
+        <GoalPlanner />
+      </ToolSection>
+      <ToolSection title="কিস্তি ও ঋণ হিসাব" hint="মাসিক কিস্তি, মোট সুদ, শেষ তারিখ">
+        <LoanCalculator />
+      </ToolSection>
+      <ToolSection title="লাভ-লোকসান ও দাম" hint="কেনা দাম থেকে বিক্রয় দাম">
+        <PriceCalculator />
+      </ToolSection>
+      <ToolSection title="বিল ভাগ" hint="ভাগ করে দেনা-পাওনায় যোগ করুন">
+        <BillSplit />
+      </ToolSection>
+
+      <ToolSection title="দৈনিক বিক্রি সারাংশ" hint="আজকের বিক্রি, খরচ, ক্যাশ ও নতুন বাকি">
+        <DaySummary />
+      </ToolSection>
+      <ToolSection title="মাসের গল্প" hint="গত মাসের সাথে তুলনা, ছবি করে পাঠান">
+        <MonthStory />
+      </ToolSection>
+      <ToolSection title="প্রশ্ন করুন" hint="সাধারণ কয়েকটি প্রশ্নের উত্তর">
+        <AskQuestions />
+      </ToolSection>
+      <ToolSection title="বাকির রসিদ" hint="রসিদের ছবি WhatsApp-এ পাঠান">
+        <DueReceipt />
+      </ToolSection>
+
+      <ToolSection title="দাম বেড়েছে?" hint="কেজি বা পিস প্রতি দাম আগের সাথে তুলনা">
+        <PriceTracker />
+      </ToolSection>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Link to="/samity"><Card className="p-5 font-semibold text-slate-900 dark:text-slate-100">সমিতি / কমিটি →</Card></Link>
